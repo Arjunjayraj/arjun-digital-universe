@@ -98,8 +98,8 @@ export const ISLANDS: IslandMeta[] = [
     icon: 'castle',
     accentClass: 'bg-primary-container text-on-primary-container',
     position: [0, 2.6, -2.5],
-    cameraPos: [0, 7.6, 12.5],
-    cameraTarget: [0, 4.8, -2.5],
+    cameraPos: [3.2, 7.4, 13.4],
+    cameraTarget: [0, 5.1, -2.4],
     summary:
       'A central ivory sanctuary suspended above the clouds—home to Arjun Jayraj’s journey as a Cloud Computing Student, Web Developer, and Aspiring DevOps Engineer.',
   },

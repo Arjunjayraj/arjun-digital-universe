@@ -11,7 +11,10 @@ import {
 } from '../data/portfolioData';
 import {
   createBarkPBR,
+  createCastleFacadePBR,
   createCliffRockPBR,
+  createCobblestonePBR,
+  createGothicWindowTexture,
   createLimestonePBR,
   createMeadowGrassPBR,
   createPetalTexture,
@@ -494,6 +497,9 @@ export function AetherWorldCanvas({
       const grassPBR = createMeadowGrassPBR(maxAnisotropy, 3, 3);
       const cliffPBR = createCliffRockPBR(maxAnisotropy, 2, 1);
       const limestonePBR = createLimestonePBR(maxAnisotropy, 2, 2);
+      const castleFacadePBR = createCastleFacadePBR(maxAnisotropy, 2, 2);
+      const cobblePBR = createCobblestonePBR(maxAnisotropy, 3, 3);
+      const gothicWinTex = trackTex(createGothicWindowTexture());
       const champagneRoofPBR = createRoofTilePBR(maxAnisotropy, 'champagne', 3, 2);
       const slateRoofPBR = createRoofTilePBR(maxAnisotropy, 'slate', 3, 2);
       const barkPBR = createBarkPBR(maxAnisotropy);
@@ -501,6 +507,8 @@ export function AetherWorldCanvas({
         { dispose: () => disposePBRSet(grassPBR) },
         { dispose: () => disposePBRSet(cliffPBR) },
         { dispose: () => disposePBRSet(limestonePBR) },
+        { dispose: () => disposePBRSet(castleFacadePBR) },
+        { dispose: () => disposePBRSet(cobblePBR) },
         { dispose: () => disposePBRSet(champagneRoofPBR) },
         { dispose: () => disposePBRSet(slateRoofPBR) },
         { dispose: () => disposePBRSet(barkPBR) }
@@ -806,6 +814,38 @@ export function AetherWorldCanvas({
           color: '#E8D8BE',
           roughness: 0.76,
           metalness: 0.04,
+        })
+      );
+      const matCastleWall = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: castleFacadePBR.map,
+          bumpMap: castleFacadePBR.bumpMap,
+          bumpScale: 0.09,
+          roughnessMap: castleFacadePBR.roughnessMap,
+          color: '#FBF5EA',
+          roughness: 0.7,
+          metalness: 0.04,
+        })
+      );
+      const matCobble = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: cobblePBR.map,
+          bumpMap: cobblePBR.bumpMap,
+          bumpScale: 0.1,
+          roughnessMap: cobblePBR.roughnessMap,
+          color: '#EFE5D5',
+          roughness: 0.82,
+          metalness: 0.03,
+        })
+      );
+      const matGothicGlass = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: gothicWinTex,
+          emissiveMap: gothicWinTex,
+          emissive: '#FFC266',
+          emissiveIntensity: initialPreset.windowEmissive * 0.85,
+          roughness: 0.14,
+          metalness: 0.28,
         })
       );
       const matChampagneRoof = trackMat(
@@ -1485,7 +1525,394 @@ export function AetherWorldCanvas({
         return group;
       };
 
-      const addCastleWing = (
+      // -----------------------------------------------------------------------
+      // TRUE EUROPEAN GOTHIC-RENAISSANCE CASTLE ARCHITECTURAL HELPERS
+      // -----------------------------------------------------------------------
+      const addGothicWindow = (
+        parent: THREE.Object3D,
+        x: number,
+        y: number,
+        z: number,
+        w: number,
+        h: number,
+        rotY = 0
+      ) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.rotation.y = rotY;
+
+        const pane = new THREE.Mesh(
+          trackGeo(new THREE.PlaneGeometry(w, h)),
+          matGothicGlass
+        );
+        pane.position.z = 0.02;
+        g.add(pane);
+
+        // Carved stone side jambs, protruding sill, and arched hood molding
+        const jambGeo = trackGeo(new THREE.BoxGeometry(0.06, h + 0.06, 0.09));
+        const jL = new THREE.Mesh(jambGeo, matWarmStone);
+        jL.position.set(-w * 0.5 - 0.025, 0, 0.035);
+        const jR = new THREE.Mesh(jambGeo, matWarmStone);
+        jR.position.set(w * 0.5 + 0.025, 0, 0.035);
+        const sill = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(w + 0.16, 0.06, 0.15)),
+          matWarmStone
+        );
+        sill.position.set(0, -h * 0.5 - 0.02, 0.055);
+        const hood = new THREE.Mesh(
+          trackGeo(new THREE.TorusGeometry(w * 0.52, 0.04, 6, 16, Math.PI)),
+          matWarmStone
+        );
+        hood.position.set(0, h * 0.34, 0.045);
+        g.add(jL, jR, sill, hood);
+        parent.add(g);
+      };
+
+      const addBattlementRing = (
+        parent: THREE.Object3D,
+        x: number,
+        y: number,
+        z: number,
+        radius: number,
+        count: number
+      ) => {
+        const ring = new THREE.Group();
+        ring.position.set(x, y, z);
+
+        // Flared machicolation cornice ledge
+        const ledge = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(radius * 1.16, radius * 1.02, 0.24, Math.max(12, count))),
+          matWarmStone
+        );
+        ledge.castShadow = true;
+        ledge.receiveShadow = true;
+        ring.add(ledge);
+
+        const corbelGeo = trackGeo(new THREE.BoxGeometry(0.09, 0.18, 0.16));
+        const merlonGeo = trackGeo(new THREE.BoxGeometry(radius * 0.34, 0.24, 0.12));
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2;
+          const corbel = new THREE.Mesh(corbelGeo, matWarmStone);
+          corbel.position.set(
+            Math.cos(ang) * radius * 1.03,
+            -0.17,
+            Math.sin(ang) * radius * 1.03
+          );
+          corbel.lookAt(0, -0.17, 0);
+          ring.add(corbel);
+
+          const merlon = new THREE.Mesh(merlonGeo, matCastleWall);
+          merlon.position.set(
+            Math.cos(ang) * radius * 1.1,
+            0.22,
+            Math.sin(ang) * radius * 1.1
+          );
+          merlon.lookAt(0, 0.22, 0);
+          merlon.castShadow = true;
+          ring.add(merlon);
+        }
+        parent.add(ring);
+      };
+
+      const addWallBattlements = (
+        parent: THREE.Object3D,
+        x: number,
+        y: number,
+        z: number,
+        length: number,
+        rotY = 0
+      ) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.rotation.y = rotY;
+        const ledge = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(length, 0.14, 0.34)),
+          matWarmStone
+        );
+        ledge.castShadow = true;
+        g.add(ledge);
+        const count = Math.max(3, Math.floor(length / 0.42));
+        const merlonGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.22, 0.2));
+        for (let i = 0; i < count; i++) {
+          const mx = -length * 0.45 + (i / Math.max(1, count - 1)) * length * 0.9;
+          const merlon = new THREE.Mesh(merlonGeo, matCastleWall);
+          merlon.position.set(mx, 0.18, 0);
+          merlon.castShadow = true;
+          g.add(merlon);
+        }
+        parent.add(g);
+      };
+
+      const addButtress = (
+        parent: THREE.Object3D,
+        x: number,
+        y: number,
+        z: number,
+        height: number,
+        rotY = 0
+      ) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.rotation.y = rotY;
+        const lower = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.28, height * 0.56, 0.48)),
+          matWarmStone
+        );
+        lower.position.set(0, height * 0.28, 0.14);
+        lower.castShadow = true;
+        const upper = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.24, height * 0.42, 0.3)),
+          matCastleWall
+        );
+        upper.position.set(0, height * 0.72, 0.06);
+        upper.castShadow = true;
+        const cap = new THREE.Mesh(
+          trackGeo(new THREE.ConeGeometry(0.18, 0.32, 4)),
+          matGold
+        );
+        cap.rotation.y = Math.PI / 4;
+        cap.position.set(0, height * 0.98, 0.06);
+        g.add(lower, upper, cap);
+        parent.add(g);
+      };
+
+      const addDormer = (
+        parent: THREE.Object3D,
+        x: number,
+        y: number,
+        z: number,
+        scale: number,
+        rotY: number,
+        roofMat: THREE.Material
+      ) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.rotation.y = rotY;
+        g.scale.setScalar(scale);
+        const body = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.36, 0.44, 0.42)),
+          matCastleWall
+        );
+        body.castShadow = true;
+        const win = new THREE.Mesh(
+          trackGeo(new THREE.PlaneGeometry(0.18, 0.28)),
+          matGothicGlass
+        );
+        win.position.set(0, -0.02, 0.22);
+        const roof = new THREE.Mesh(
+          trackGeo(new THREE.ConeGeometry(0.28, 0.38, 4)),
+          roofMat
+        );
+        roof.rotation.y = Math.PI / 4;
+        roof.position.set(0, 0.38, 0);
+        const fin = new THREE.Mesh(
+          trackGeo(new THREE.ConeGeometry(0.035, 0.2, 6)),
+          matGold
+        );
+        fin.position.set(0, 0.65, 0);
+        g.add(body, win, roof, fin);
+        parent.add(g);
+      };
+
+      const addArchedLoggia = (
+        parent: THREE.Object3D,
+        x: number,
+        y: number,
+        z: number,
+        bays: number,
+        bayWidth: number,
+        height: number,
+        rotY = 0
+      ) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.rotation.y = rotY;
+        const totalW = bays * bayWidth;
+
+        const base = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(totalW + 0.3, 0.22, 0.72)),
+          matCobble
+        );
+        base.position.y = 0.11;
+        base.receiveShadow = true;
+        g.add(base);
+
+        const colGeoL = trackGeo(new THREE.CylinderGeometry(0.08, 0.1, height - 0.5, 12));
+        const capGeoL = trackGeo(new THREE.CylinderGeometry(0.14, 0.09, 0.1, 10));
+        for (let i = 0; i <= bays; i++) {
+          const cx = -totalW * 0.5 + i * bayWidth;
+          const col = new THREE.Mesh(colGeoL, matIvory);
+          col.position.set(cx, 0.22 + (height - 0.5) * 0.5, 0.22);
+          col.castShadow = true;
+          const cap = new THREE.Mesh(capGeoL, matGold);
+          cap.position.set(cx, height - 0.26, 0.22);
+          g.add(col, cap);
+
+          if (i < bays) {
+            const arch = new THREE.Mesh(
+              trackGeo(new THREE.TorusGeometry(bayWidth * 0.5, 0.075, 8, 20, Math.PI)),
+              matWarmStone
+            );
+            arch.position.set(cx + bayWidth * 0.5, height - 0.28, 0.22);
+            arch.castShadow = true;
+            g.add(arch);
+          }
+        }
+
+        // Back wall with warm recessed windows
+        const back = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(totalW, height, 0.18)),
+          matCastleWall
+        );
+        back.position.set(0, height * 0.5 + 0.1, -0.25);
+        back.receiveShadow = true;
+        g.add(back);
+        for (let b = 0; b < bays; b++) {
+          const wx = -totalW * 0.5 + (b + 0.5) * bayWidth;
+          const wPane = new THREE.Mesh(
+            trackGeo(new THREE.PlaneGeometry(bayWidth * 0.45, height * 0.56)),
+            matGothicGlass
+          );
+          wPane.position.set(wx, height * 0.48, -0.15);
+          g.add(wPane);
+        }
+
+        // Entablature & parapet balustrade above loggia
+        const frieze = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(totalW + 0.36, 0.24, 0.84)),
+          matWarmStone
+        );
+        frieze.position.set(0, height + 0.22, 0.02);
+        frieze.castShadow = true;
+        g.add(frieze);
+        addWallBattlements(g, 0, height + 0.38, 0.3, totalW + 0.2, 0);
+        parent.add(g);
+      };
+
+      const addRibbedCupolaDome = (
+        parent: THREE.Group,
+        x: number,
+        baseY: number,
+        z: number,
+        radius: number,
+        drumH: number,
+        islandId: IslandId
+      ) => {
+        const g = new THREE.Group();
+        g.position.set(x, baseY, z);
+
+        // Windowed limestone drum (tambour)
+        const drum = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(radius, radius * 1.05, drumH, 28)),
+          matCastleWall
+        );
+        drum.position.y = drumH * 0.5;
+        drum.castShadow = true;
+        drum.receiveShadow = true;
+        drum.userData = { islandId };
+        g.add(drum);
+        clickableMeshes.push(drum);
+
+        const drumCornice = new THREE.Mesh(
+          trackGeo(new THREE.TorusGeometry(radius * 1.04, 0.1, 10, 32)),
+          matGold
+        );
+        drumCornice.rotation.x = Math.PI / 2;
+        drumCornice.position.y = drumH;
+        g.add(drumCornice);
+
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          const pil = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(0.06, 0.07, drumH, 8)),
+            matWarmStone
+          );
+          pil.position.set(
+            Math.cos(ang) * radius * 1.01,
+            drumH * 0.5,
+            Math.sin(ang) * radius * 1.01
+          );
+          g.add(pil);
+
+          const wAng = ang + Math.PI / 8;
+          addGothicWindow(
+            g,
+            Math.cos(wAng) * radius * 1.02,
+            drumH * 0.52,
+            Math.sin(wAng) * radius * 1.02,
+            0.28,
+            drumH * 0.55,
+            -wAng + Math.PI / 2
+          );
+        }
+
+        // Scalloped champagne-gold cupola dome
+        const dome = new THREE.Mesh(
+          trackGeo(
+            new THREE.SphereGeometry(radius * 1.02, 32, 22, 0, Math.PI * 2, 0, Math.PI / 2)
+          ),
+          matChampagneRoof
+        );
+        dome.scale.set(1, 1.18, 1);
+        dome.position.y = drumH;
+        dome.castShadow = true;
+        dome.userData = { islandId };
+        g.add(dome);
+        clickableMeshes.push(dome);
+
+        // 12 raised metallic gold meridian ribs hugging the cupola
+        const ribGeo = trackGeo(
+          new THREE.TorusGeometry(radius * 1.03, 0.036, 8, 28, Math.PI * 0.5)
+        );
+        for (let r = 0; r < 12; r++) {
+          const rib = new THREE.Mesh(ribGeo, matGold);
+          rib.scale.set(1, 1.18, 1);
+          rib.position.y = drumH;
+          rib.rotation.y = (r / 12) * Math.PI * 2;
+          g.add(rib);
+        }
+
+        // Upper gilded lantern cupola & needle spire
+        const lanternY = drumH + radius * 1.18;
+        const lanternBase = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(radius * 0.28, radius * 0.34, 0.22, 12)),
+          matGold
+        );
+        lanternBase.position.y = lanternY;
+        const lanternShaft = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(radius * 0.22, radius * 0.24, 0.58, 10)),
+          matWindowGlow
+        );
+        lanternShaft.position.y = lanternY + 0.34;
+        for (let l = 0; l < 6; l++) {
+          const la = (l / 6) * Math.PI * 2;
+          const lc = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(0.03, 0.035, 0.58, 6)),
+            matGold
+          );
+          lc.position.set(
+            Math.cos(la) * radius * 0.25,
+            lanternY + 0.34,
+            Math.sin(la) * radius * 0.25
+          );
+          g.add(lc);
+        }
+        const lanternCap = new THREE.Mesh(
+          trackGeo(new THREE.SphereGeometry(radius * 0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+          matGold
+        );
+        lanternCap.position.y = lanternY + 0.62;
+        const needle = new THREE.Mesh(
+          trackGeo(new THREE.ConeGeometry(0.055, 1.15, 8)),
+          matGold
+        );
+        needle.position.y = lanternY + 1.3;
+        g.add(lanternBase, lanternShaft, lanternCap, needle);
+
+        parent.add(g);
+      };
+
+      const addPitchedPalaceHall = (
         parent: THREE.Group,
         x: number,
         y: number,
@@ -1494,54 +1921,93 @@ export function AetherWorldCanvas({
         h: number,
         dLen: number,
         roofMat: THREE.Material,
-        islandId: IslandId
+        islandId: IslandId,
+        rotY = 0
       ) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.rotation.y = rotY;
+
         const wing = new THREE.Mesh(
           trackGeo(new THREE.BoxGeometry(w, h, dLen)),
-          matIvory
+          matCastleWall
         );
-        wing.position.set(x, y + h * 0.5, z);
+        wing.position.y = h * 0.5;
         wing.castShadow = true;
         wing.receiveShadow = true;
         wing.userData = { islandId };
-        parent.add(wing);
+        g.add(wing);
         clickableMeshes.push(wing);
 
-        // Limestone plinth & roof cornice
         const plinth = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(w + 0.16, 0.22, dLen + 0.16)),
+          trackGeo(new THREE.BoxGeometry(w + 0.18, 0.26, dLen + 0.18)),
           matWarmStone
         );
-        plinth.position.set(x, y + 0.11, z);
-        const trim = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(w + 0.18, 0.14, dLen + 0.18)),
+        plinth.position.y = 0.13;
+        const cornice = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(w + 0.24, 0.16, dLen + 0.24)),
           matWarmStone
         );
-        trim.position.set(x, y + h, z);
-        parent.add(plinth, trim);
+        cornice.position.y = h + 0.04;
+        g.add(plinth, cornice);
 
-        const roof = new THREE.Mesh(
-          trackGeo(
-            new THREE.ConeGeometry(Math.max(w, dLen) * 0.72, h * 0.72, 4)
-          ),
-          roofMat
+        // True extruded triangular gable pitched roof (not a pyramid!)
+        const roofH = Math.min(dLen * 0.82, 1.75);
+        const roofShape = new THREE.Shape();
+        roofShape.moveTo(-dLen * 0.54, 0);
+        roofShape.lineTo(dLen * 0.54, 0);
+        roofShape.lineTo(0, roofH);
+        roofShape.closePath();
+
+        const roofGeo = trackGeo(
+          new THREE.ExtrudeGeometry(roofShape, {
+            depth: w + 0.28,
+            bevelEnabled: false,
+          })
         );
-        roof.rotation.y = Math.PI / 4;
-        roof.position.set(x, y + h + h * 0.36, z);
-        roof.castShadow = true;
-        parent.add(roof);
+        roofGeo.translate(0, 0, -(w + 0.28) * 0.5);
+        roofGeo.rotateY(Math.PI / 2);
+        const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+        roofMesh.position.y = h + 0.1;
+        roofMesh.castShadow = true;
+        roofMesh.receiveShadow = true;
+        g.add(roofMesh);
 
-        for (let wx = -1; wx <= 1; wx += 2) {
-          const win = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(0.24, 0.54, 0.08)),
-            matWindowGlow
+        // Ornamental gilded roof ridge bar & cresting finials
+        const ridge = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(0.05, 0.05, w + 0.34, 8)),
+          matGold
+        );
+        ridge.rotation.z = Math.PI / 2;
+        ridge.position.y = h + roofH + 0.1;
+        g.add(ridge);
+        [-w * 0.5, w * 0.5].forEach((fx) => {
+          const rf = new THREE.Mesh(
+            trackGeo(new THREE.ConeGeometry(0.07, 0.45, 6)),
+            matGold
           );
-          win.position.set(x + wx * (w * 0.25), y + h * 0.55, z + dLen * 0.5 + 0.02);
-          parent.add(win);
+          rf.position.set(fx, h + roofH + 0.32, 0);
+          g.add(rf);
+        });
+
+        // Recessed Gothic window bays & buttresses front/back
+        const bays = Math.max(2, Math.floor(w / 0.82));
+        for (let b = 0; b < bays; b++) {
+          const wx = -w * 0.36 + (b / Math.max(1, bays - 1)) * w * 0.72;
+          addGothicWindow(g, wx, h * 0.56, dLen * 0.5, 0.32, h * 0.52, 0);
+          addGothicWindow(g, wx, h * 0.56, -dLen * 0.5, 0.32, h * 0.52, Math.PI);
+          if (b < bays - 1) {
+            const bx = wx + (w * 0.72) / (bays - 1) * 0.5;
+            addButtress(g, bx, 0, dLen * 0.5, h * 0.86, 0);
+          }
+          addDormer(g, wx, h + roofH * 0.45, dLen * 0.32, 0.78, 0, roofMat);
+          addDormer(g, wx, h + roofH * 0.45, -dLen * 0.32, 0.78, Math.PI, roofMat);
         }
+
+        parent.add(g);
       };
 
-      const addCastleTower = (
+      const addOrnateCastleTower = (
         parent: THREE.Group,
         x: number,
         baseY: number,
@@ -1551,11 +2017,22 @@ export function AetherWorldCanvas({
         spireH: number,
         roofMat: THREE.Material,
         islandId: IslandId,
-        withFlag = true
+        withFlag = true,
+        withBalcony = true
       ) => {
+        // Battered limestone plinth
+        const plinth = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(r * 1.06, r * 1.24, Math.min(0.65, h * 0.25), 18)),
+          matWarmStone
+        );
+        plinth.position.set(x, baseY + Math.min(0.325, h * 0.125), z);
+        plinth.castShadow = true;
+        plinth.receiveShadow = true;
+        parent.add(plinth);
+
         const shaft = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(r * 0.9, r * 1.06, h, 16)),
-          matIvory
+          trackGeo(new THREE.CylinderGeometry(r * 0.92, r * 1.04, h, 20)),
+          matCastleWall
         );
         shaft.position.set(x, baseY + h * 0.5, z);
         shaft.castShadow = true;
@@ -1564,112 +2041,307 @@ export function AetherWorldCanvas({
         parent.add(shaft);
         clickableMeshes.push(shaft);
 
-        const band = new THREE.Mesh(
-          trackGeo(new THREE.TorusGeometry(r * 0.96, 0.05, 8, 20)),
-          matWarmStone
-        );
-        band.rotation.x = Math.PI / 2;
-        band.position.set(x, baseY + h * 0.55, z);
-        parent.add(band);
+        // Two carved stringcourse bands
+        [0.36, 0.72].forEach((frac) => {
+          const band = new THREE.Mesh(
+            trackGeo(new THREE.TorusGeometry(r * (1.04 - frac * 0.1), 0.045, 8, 24)),
+            matWarmStone
+          );
+          band.rotation.x = Math.PI / 2;
+          band.position.set(x, baseY + h * frac, z);
+          parent.add(band);
+        });
 
-        const win = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(r * 0.36, r * 0.85, 0.08)),
-          matWindowGlow
-        );
-        win.position.set(x, baseY + h * 0.72, z + r * 0.92);
-        parent.add(win);
+        // Recessed Gothic windows on front & sides
+        [0, 1.35, -1.35].forEach((ang) => {
+          addGothicWindow(
+            parent,
+            x + Math.sin(ang) * r * 0.98,
+            baseY + h * 0.58,
+            z + Math.cos(ang) * r * 0.98,
+            Math.max(0.2, r * 0.34),
+            Math.max(0.45, Math.min(0.85, h * 0.28)),
+            ang
+          );
+        });
 
-        addSpireRoof(parent, x, baseY + h, z, r * 0.98, spireH, roofMat, withFlag);
+        // Corbeled battlement gallery ring
+        if (withBalcony) {
+          addBattlementRing(
+            parent,
+            x,
+            baseY + h - 0.1,
+            z,
+            r * 0.96,
+            Math.max(8, Math.round(r * 14))
+          );
+          if (r >= 0.52) {
+            [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((da) => {
+              addDormer(
+                parent,
+                x + Math.sin(da) * r * 0.74,
+                baseY + h + spireH * 0.24,
+                z + Math.cos(da) * r * 0.74,
+                Math.min(0.92, r * 0.95),
+                da,
+                roofMat
+              );
+            });
+          }
+        }
+
+        addSpireRoof(
+          parent,
+          x,
+          baseY + h + (withBalcony ? 0.12 : 0),
+          z,
+          r * 0.98,
+          spireH,
+          roofMat,
+          withFlag
+        );
       };
 
+      const addCastleTower = addOrnateCastleTower;
+
       // -----------------------------------------------------------------------
-      // 1. THE HOME (GRAND IVORY-GOLD TRAVERTINE CITADEL)
+      // 1. THE HOME (HYPER-DETAILED GOTHIC-RENAISSANCE ROYAL PALACE CITADEL)
       // -----------------------------------------------------------------------
       const homeGroup = createIslandBase(
         'home',
         [0, 2.6, -2.5],
-        7.5,
+        7.8,
         matGrass,
         1.1,
-        1.65
+        1.68
       );
 
-      const homeTerrace = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(4.7, 5.2, 0.58, 24)),
-        matWarmStone
+      // Lower cobbled forecourt plaza
+      const forecourt = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(5.8, 6.1, 0.22, 32)),
+        matCobble
       );
-      homeTerrace.position.set(0, 0.66, -0.8);
-      homeTerrace.receiveShadow = true;
-      homeTerrace.castShadow = true;
-      homeTerrace.userData = { islandId: 'home' };
-      homeGroup.add(homeTerrace);
-      clickableMeshes.push(homeTerrace);
+      forecourt.position.set(0, 0.42, 0.5);
+      forecourt.receiveShadow = true;
+      homeGroup.add(forecourt);
 
-      addCastleWing(homeGroup, -2.15, 0.92, -1.1, 2.2, 2.1, 1.9, matChampagneRoof, 'home');
-      addCastleWing(homeGroup, 2.15, 0.92, -1.1, 2.2, 2.1, 1.9, matSlateRoof, 'home');
-      addCastleWing(homeGroup, 0, 0.92, -1.5, 2.8, 2.8, 2.4, matChampagneRoof, 'home');
+      // Multi-tier fortified travertine bastion wall crowned with battlements
+      const bastionLower = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(4.95, 5.45, 0.85, 28)),
+        matCastleWall
+      );
+      bastionLower.position.set(0, 0.86, -1.05);
+      bastionLower.castShadow = true;
+      bastionLower.receiveShadow = true;
+      bastionLower.userData = { islandId: 'home' };
+      homeGroup.add(bastionLower);
+      clickableMeshes.push(bastionLower);
 
-      addCastleTower(homeGroup, 0, 2.8, -1.8, 1.15, 3.2, 3.6, matChampagneRoof, 'home', true);
-      addCastleTower(homeGroup, -1.55, 2.0, -2.1, 0.62, 2.6, 2.3, matChampagneRoof, 'home', true);
-      addCastleTower(homeGroup, 1.55, 2.0, -2.1, 0.66, 2.8, 2.4, matSlateRoof, 'home', true);
-      addCastleTower(homeGroup, -3.1, 0.92, -0.5, 0.58, 2.7, 1.9, matChampagneRoof, 'home', true);
-      addCastleTower(homeGroup, 3.1, 0.92, -0.5, 0.58, 2.9, 2.1, matSlateRoof, 'home', true);
-      addCastleTower(homeGroup, -2.55, 0.92, -2.7, 0.52, 2.4, 1.7, matChampagneRoof, 'home', false);
-      addCastleTower(homeGroup, 2.55, 0.92, -2.7, 0.52, 2.5, 1.8, matChampagneRoof, 'home', false);
-      addCastleTower(homeGroup, -1.3, 0.92, 0.6, 0.44, 2.0, 1.35, matSlateRoof, 'home', false);
-      addCastleTower(homeGroup, 1.3, 0.92, 0.6, 0.44, 2.0, 1.35, matChampagneRoof, 'home', false);
+      const upperDeck = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(4.98, 4.98, 0.16, 28)),
+        matCobble
+      );
+      upperDeck.position.set(0, 1.32, -1.05);
+      upperDeck.receiveShadow = true;
+      homeGroup.add(upperDeck);
 
-      // Arched gilded sanctuary gatehouse
-      const entryArch = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.86, 0.14, 14, 32, Math.PI)),
+      // Perimeter battlement ring around the upper palace terrace
+      addBattlementRing(homeGroup, 0, 1.34, -1.05, 4.55, 26);
+
+      // Grand stepped marble staircase ascending from forecourt to gatehouse
+      for (let st = 0; st < 7; st++) {
+        const step = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(2.35 - st * 0.04, 0.14, 0.36)),
+          matCobble
+        );
+        step.position.set(0, 0.54 + st * 0.12, 3.65 - st * 0.32);
+        step.receiveShadow = true;
+        step.castShadow = true;
+        homeGroup.add(step);
+      }
+      [-1.26, 1.26].forEach((sx) => {
+        const railWall = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.18, 0.9, 2.25)),
+          matWarmStone
+        );
+        railWall.position.set(sx, 0.92, 2.72);
+        railWall.rotation.x = -0.34;
+        railWall.castShadow = true;
+        homeGroup.add(railWall);
+        addLantern(homeGroup, sx, 0.52, 3.78);
+      });
+
+      // Monumental Gothic Portal Gatehouse Facade + Rose Window
+      const gateFacade = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(2.85, 3.6, 1.35)),
+        matCastleWall
+      );
+      gateFacade.position.set(0, 3.1, 0.85);
+      gateFacade.castShadow = true;
+      gateFacade.receiveShadow = true;
+      gateFacade.userData = { islandId: 'home' };
+      homeGroup.add(gateFacade);
+      clickableMeshes.push(gateFacade);
+
+      // Triangular Gothic gable pediment above gatehouse
+      const pedShape = new THREE.Shape();
+      pedShape.moveTo(-1.55, 0);
+      pedShape.lineTo(1.55, 0);
+      pedShape.lineTo(0, 1.55);
+      pedShape.closePath();
+      const pedGeo = trackGeo(
+        new THREE.ExtrudeGeometry(pedShape, { depth: 1.48, bevelEnabled: false })
+      );
+      pedGeo.translate(0, 0, -0.74);
+      const pedMesh = new THREE.Mesh(pedGeo, matChampagneRoof);
+      pedMesh.position.set(0, 4.9, 0.85);
+      pedMesh.castShadow = true;
+      homeGroup.add(pedMesh);
+
+      const pedFinial = new THREE.Mesh(
+        trackGeo(new THREE.ConeGeometry(0.1, 0.72, 8)),
         matGold
       );
-      entryArch.position.set(0, 1.48, 0.95);
-      homeGroup.add(entryArch);
-      const entryGlow = new THREE.Mesh(
-        trackGeo(new THREE.CircleGeometry(0.76, 24)),
+      pedFinial.position.set(0, 6.72, 0.85);
+      homeGroup.add(pedFinial);
+
+      // Multi-order recessed Gothic entrance archway
+      [
+        [1.06, 0.14, matWarmStone, 1.58],
+        [0.9, 0.11, matGold, 1.56],
+        [0.78, 0.08, matWarmStone, 1.54],
+      ].forEach(([rad, tube, mat, pz]) => {
+        const orderArch = new THREE.Mesh(
+          trackGeo(
+            new THREE.TorusGeometry(rad as number, tube as number, 12, 32, Math.PI)
+          ),
+          mat as THREE.Material
+        );
+        orderArch.position.set(0, 2.25, pz as number);
+        orderArch.castShadow = true;
+        homeGroup.add(orderArch);
+      });
+      const portalGlow = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(1.48, 1.95)),
         matWindowGlow
       );
-      entryGlow.position.set(0, 1.42, 0.92);
-      homeGroup.add(entryGlow);
-      addWarmPointLight(homeGroup, 0, 2.2, 1.8, '#FFD28A', 16);
+      portalGlow.position.set(0, 2.25, 1.53);
+      homeGroup.add(portalGlow);
+      // Carved Gothic double-door mullion crossbars
+      const doorBar = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.08, 1.92, 0.08)),
+        matBronze
+      );
+      doorBar.position.set(0, 2.25, 1.56);
+      homeGroup.add(doorBar);
+      addWarmPointLight(homeGroup, 0, 2.6, 2.4, '#FFD28A', 18);
 
-      // Courtyard fountain pool with normal-mapped water
+      // Ornate Circular Carved Rose Window above the portal
+      const roseOuter = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.56, 0.075, 10, 28)),
+        matGold
+      );
+      roseOuter.position.set(0, 4.08, 1.56);
+      const rosePane = new THREE.Mesh(
+        trackGeo(new THREE.CircleGeometry(0.52, 24)),
+        matGothicGlass
+      );
+      rosePane.position.set(0, 4.08, 1.54);
+      homeGroup.add(roseOuter, rosePane);
+      for (let sp = 0; sp < 6; sp++) {
+        const spoke = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.035, 1.04, 0.05)),
+          matBronze
+        );
+        spoke.position.set(0, 4.08, 1.57);
+        spoke.rotation.z = (sp / 6) * Math.PI;
+        homeGroup.add(spoke);
+      }
+
+      // Central Gilded Ribbed Cupola Dome directly behind gatehouse
+      addRibbedCupolaDome(homeGroup, 0, 1.4, -1.65, 1.72, 3.35, 'home');
+
+      // Soaring High Royal Keep (tallest architectural crown in skyline)
+      addOrnateCastleTower(homeGroup, -1.95, 1.4, -2.55, 0.92, 4.65, 3.45, matChampagneRoof, 'home', true, true);
+      addOrnateCastleTower(homeGroup, 2.15, 1.4, -2.45, 0.72, 3.85, 2.65, matSlateRoof, 'home', true, true);
+
+      // Twin Slender Gatehouse Spire Turrets
+      addOrnateCastleTower(homeGroup, -1.52, 1.4, 1.25, 0.46, 3.35, 2.15, matChampagneRoof, 'home', true, true);
+      addOrnateCastleTower(homeGroup, 1.52, 1.4, 1.25, 0.46, 3.35, 2.15, matChampagneRoof, 'home', true, true);
+
+      // Left Wing: Pitched-roof Gothic Great Hall + buttresses + outer watch bastion
+      addPitchedPalaceHall(homeGroup, -2.85, 1.4, -0.55, 2.45, 2.15, 1.65, matSlateRoof, 'home', 0.22);
+      addOrnateCastleTower(homeGroup, -4.15, 1.0, 0.65, 0.62, 2.65, 1.85, matChampagneRoof, 'home', true, true);
+
+      // Right Wing: Open Arched Renaissance Colonnade Loggia + Belvedere Rotunda
+      addArchedLoggia(homeGroup, 2.75, 1.38, 0.35, 4, 0.66, 1.62, -0.28);
+      addRibbedCupolaDome(homeGroup, 3.85, 1.0, -0.45, 0.78, 1.95, 'home');
+      addOrnateCastleTower(homeGroup, 3.45, 1.2, -2.95, 0.56, 2.85, 1.95, matChampagneRoof, 'home', false, true);
+      addOrnateCastleTower(homeGroup, -3.55, 1.2, -2.95, 0.56, 2.95, 2.05, matSlateRoof, 'home', false, true);
+
+      // Connecting crenellated curtain walls
+      addWallBattlements(homeGroup, -3.15, 2.15, 1.35, 2.15, 0.42);
+      addWallBattlements(homeGroup, 3.1, 2.15, 1.35, 2.05, -0.42);
+
+      // Multi-tier sculpted marble courtyard fountain
       const poolRim = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(1.75, 0.16, 12, 36)),
+        trackGeo(new THREE.TorusGeometry(1.48, 0.16, 12, 36)),
         matIvory
       );
       poolRim.rotation.x = Math.PI / 2;
-      poolRim.position.set(0, 0.52, 3.6);
+      poolRim.position.set(0, 0.54, 4.95);
       poolRim.receiveShadow = true;
       homeGroup.add(poolRim);
 
       const pool = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(1.68, 1.68, 0.14, 32)),
+        trackGeo(new THREE.CylinderGeometry(1.42, 1.42, 0.14, 32)),
         matWaterPool
       );
-      pool.position.set(0, 0.48, 3.6);
+      pool.position.set(0, 0.5, 4.95);
       homeGroup.add(pool);
 
-      const fountainSpire = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.16, 0.34, 1.0, 12)),
+      const fBase = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.18, 0.32, 0.78, 14)),
+        matIvory
+      );
+      fBase.position.set(0, 0.88, 4.95);
+      const fBowl = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.58, 0.22, 0.22, 18)),
         matGold
       );
-      fountainSpire.position.set(0, 0.96, 3.6);
-      fountainSpire.castShadow = true;
-      homeGroup.add(fountainSpire);
+      fBowl.position.set(0, 1.25, 4.95);
+      const fSpire = new THREE.Mesh(
+        trackGeo(new THREE.ConeGeometry(0.12, 0.55, 10)),
+        matGold
+      );
+      fSpire.position.set(0, 1.58, 4.95);
+      homeGroup.add(fBase, fBowl, fSpire);
 
-      addTree(homeGroup, -4.8, 0.44, -1.2, 1.28, matForestFoliage);
-      addTree(homeGroup, 4.8, 0.44, -1.0, 1.22, matBlossomPale);
-      addTree(homeGroup, -4.3, 0.44, 2.4, 1.08, matOliveFoliage);
-      addTree(homeGroup, 4.4, 0.44, 2.3, 1.04, matBlossomWarm);
-      addCypress(homeGroup, -2.5, 0.44, 4.5, 1.15);
-      addCypress(homeGroup, 2.5, 0.44, 4.5, 1.1);
-      addLantern(homeGroup, -1.9, 0.44, 5.2);
-      addLantern(homeGroup, 1.9, 0.44, 5.2);
-      addFlowerBeds(homeGroup, 6.8, 4.3, 60, 11);
-      addWaterfall(homeGroup, 2.5, 0.42, 6.1, 1.55, 9.2, 0.3, 6);
-      addWaterfall(homeGroup, -2.8, 0.42, 5.9, 1.35, 8.6, -0.35, 5);
+      // Carved stone waterfall sluice aqueduct arches built directly into cliff edge
+      [
+        [2.55, 0.44, 6.22, 1.65, 9.4, 0.3],
+        [-2.75, 0.44, 6.08, 1.42, 8.8, -0.35],
+      ].forEach(([wx, wy, wz, ww, wh, rot]) => {
+        const sluice = new THREE.Mesh(
+          trackGeo(new THREE.TorusGeometry(ww * 0.56, 0.14, 10, 24, Math.PI)),
+          matWarmStone
+        );
+        sluice.position.set(wx, wy + 0.1, wz - 0.18);
+        sluice.rotation.y = rot;
+        homeGroup.add(sluice);
+        addWaterfall(homeGroup, wx, wy, wz, ww, wh, rot, 6);
+      });
+
+      // Royal garden trees & cypresses framing the palace
+      addTree(homeGroup, -5.25, 0.44, -1.2, 1.28, matForestFoliage);
+      addTree(homeGroup, 5.25, 0.44, -1.0, 1.22, matBlossomPale);
+      addTree(homeGroup, -4.75, 0.44, 2.55, 1.08, matOliveFoliage);
+      addTree(homeGroup, 4.85, 0.44, 2.45, 1.06, matBlossomWarm);
+      addCypress(homeGroup, -2.1, 0.44, 4.5, 1.2);
+      addCypress(homeGroup, 2.1, 0.44, 4.5, 1.15);
+      addCypress(homeGroup, -5.0, 0.44, 0.85, 1.05);
+      addCypress(homeGroup, 5.0, 0.44, 0.85, 1.05);
+      addFlowerBeds(homeGroup, 7.1, 4.7, 64, 11);
 
       // -----------------------------------------------------------------------
       // 2. THE KNOWLEDGE GARDEN (Architectural Glass Conservatory & Gemstone Crystals)
@@ -2190,7 +2862,7 @@ export function AetherWorldCanvas({
       addWaterfall(portalGroup, 0.0, 0.4, 4.4, 1.4, 8.0, 0, 5);
 
       // -----------------------------------------------------------------------
-      // ARCHITECTURAL STONE VIADUCT BRIDGES WITH BALUSTRADES & LANTERNS
+      // ARCHITECTURAL COBBLED STONE VIADUCT BRIDGES WITH PARAPETS & KEYSTONES
       // -----------------------------------------------------------------------
       const createViaductBridge = (
         p1: [number, number, number],
@@ -2199,63 +2871,102 @@ export function AetherWorldCanvas({
         const v1 = new THREE.Vector3(p1[0], p1[1] + 0.45, p1[2]);
         const v2 = new THREE.Vector3(p2[0], p2[1] + 0.45, p2[2]);
         const dir = v2.clone().sub(v1).normalize();
-        const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.42);
+        const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.5);
 
         const mid = v1.clone().add(v2).multiplyScalar(0.5);
-        mid.y += 1.45;
+        mid.y += 1.5;
         const curve = new THREE.QuadraticBezierCurve3(v1, mid, v2);
 
-        const deck = new THREE.Mesh(
-          trackGeo(new THREE.TubeGeometry(curve, 28, 0.44, 8, false)),
-          matIvory
-        );
-        deck.scale.set(1, 0.34, 1);
-        deck.castShadow = true;
-        deck.receiveShadow = true;
-        scene.add(deck);
+        // True cobbled stone roadway built from aligned masonry segments flush with curve height
+        const deckSegs = 18;
+        for (let s = 0; s < deckSegs; s++) {
+          const t0 = s / deckSegs;
+          const t1 = (s + 1) / deckSegs;
+          const a = curve.getPoint(t0);
+          const b = curve.getPoint(t1);
+          const segLen = a.distanceTo(b) + 0.08;
+          const segMid = a.clone().add(b).multiplyScalar(0.5);
+          const slab = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(0.98, 0.24, segLen)),
+            matCobble
+          );
+          slab.position.copy(segMid);
+          slab.lookAt(b);
+          slab.castShadow = true;
+          slab.receiveShadow = true;
+          scene.add(slab);
+        }
 
+        // Heavy curved underside masonry arch vault
         const underMid = mid.clone();
-        underMid.y += 0.92;
+        underMid.y += 0.96;
         const underCurve = new THREE.QuadraticBezierCurve3(
-          v1.clone().add(new THREE.Vector3(0, -1.25, 0)),
+          v1.clone().add(new THREE.Vector3(0, -1.35, 0)),
           underMid,
-          v2.clone().add(new THREE.Vector3(0, -1.25, 0))
+          v2.clone().add(new THREE.Vector3(0, -1.35, 0))
         );
         const archSupport = new THREE.Mesh(
-          trackGeo(new THREE.TubeGeometry(underCurve, 24, 0.22, 8, false)),
-          matWarmStone
+          trackGeo(new THREE.TubeGeometry(underCurve, 26, 0.28, 8, false)),
+          matCastleWall
         );
         archSupport.castShadow = true;
         scene.add(archSupport);
 
+        // Vertical carved spandrel piers tying deck to underside arch
+        [0.18, 0.34, 0.5, 0.66, 0.82].forEach((t) => {
+          const topPt = curve.getPoint(t);
+          const botPt = underCurve.getPoint(t);
+          const h = Math.max(0.18, topPt.y - botPt.y);
+          const pier = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(0.22, h, 0.56)),
+            matWarmStone
+          );
+          pier.position.set(topPt.x, botPt.y + h * 0.5, topPt.z);
+          pier.rotation.y = Math.atan2(dir.x, dir.z);
+          pier.castShadow = true;
+          scene.add(pier);
+        });
+
         [-1, 1].forEach((side) => {
           const offset = perp.clone().multiplyScalar(side);
-          const railCurve = new THREE.QuadraticBezierCurve3(
-            v1.clone().add(offset).add(new THREE.Vector3(0, 0.3, 0)),
-            mid.clone().add(offset).add(new THREE.Vector3(0, 0.3, 0)),
-            v2.clone().add(offset).add(new THREE.Vector3(0, 0.3, 0))
+          // Continuous sculpted limestone parapet wall flush on bridge deck
+          const parapetCurve = new THREE.QuadraticBezierCurve3(
+            v1.clone().add(offset).add(new THREE.Vector3(0, 0.26, 0)),
+            mid.clone().add(offset).add(new THREE.Vector3(0, 0.26, 0)),
+            v2.clone().add(offset).add(new THREE.Vector3(0, 0.26, 0))
           );
-          const rail = new THREE.Mesh(
-            trackGeo(new THREE.TubeGeometry(railCurve, 28, 0.06, 8, false)),
+          const parapet = new THREE.Mesh(
+            trackGeo(new THREE.TubeGeometry(parapetCurve, 28, 0.095, 6, false)),
+            matCastleWall
+          );
+          parapet.castShadow = true;
+          scene.add(parapet);
+
+          const capRailCurve = new THREE.QuadraticBezierCurve3(
+            v1.clone().add(offset).add(new THREE.Vector3(0, 0.4, 0)),
+            mid.clone().add(offset).add(new THREE.Vector3(0, 0.4, 0)),
+            v2.clone().add(offset).add(new THREE.Vector3(0, 0.4, 0))
+          );
+          const capRail = new THREE.Mesh(
+            trackGeo(new THREE.TubeGeometry(capRailCurve, 28, 0.052, 8, false)),
             matGold
           );
-          scene.add(rail);
+          scene.add(capRail);
 
-          // Mid-span stone balusters & glowing lantern posts
           [0.25, 0.5, 0.75].forEach((t) => {
-            const pt = railCurve.getPoint(t);
+            const pt = capRailCurve.getPoint(t);
             const post = new THREE.Mesh(
-              trackGeo(new THREE.CylinderGeometry(0.05, 0.06, 0.38, 6)),
-              matIvory
+              trackGeo(new THREE.BoxGeometry(0.14, 0.52, 0.14)),
+              matWarmStone
             );
-            post.position.set(pt.x, pt.y - 0.12, pt.z);
+            post.position.set(pt.x, pt.y - 0.16, pt.z);
             scene.add(post);
             if (t === 0.5) {
               const orb = new THREE.Mesh(
-                trackGeo(new THREE.SphereGeometry(0.08, 8, 8)),
+                trackGeo(new THREE.SphereGeometry(0.085, 10, 10)),
                 matWindowGlow
               );
-              orb.position.set(pt.x, pt.y + 0.14, pt.z);
+              orb.position.set(pt.x, pt.y + 0.18, pt.z);
               scene.add(orb);
             }
           });
@@ -2670,6 +3381,8 @@ export function AetherWorldCanvas({
         }
         matWindowGlow.emissiveIntensity +=
           (preset.windowEmissive - matWindowGlow.emissiveIntensity) * skyLerp;
+        matGothicGlass.emissiveIntensity +=
+          (preset.windowEmissive * 0.85 - matGothicGlass.emissiveIntensity) * skyLerp;
         accentLights.forEach((pl) => {
           pl.intensity += (preset.accentLightIntensity - pl.intensity) * skyLerp;
         });
