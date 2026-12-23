@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ACHIEVEMENTS,
+  CREDENTIALS_AND_MILESTONES,
   EXPERTISE_BARS,
   PROJECTS,
   SKILLS_ORBIT,
-  TESTIMONIALS,
+  SOCIAL_LINKS,
   type IslandId,
   type ProjectItem,
 } from '../data/portfolioData';
@@ -15,6 +17,11 @@ interface IslandPanelContentProps {
   onNavigate: (id: IslandId) => void;
   onOpenFullGallery: () => void;
   onOpenFullContact: () => void;
+  onOpenResume: () => void;
+  onOpenProjectInGallery: (projectId: string) => void;
+  selectedSkillIdx?: number | null;
+  onSelectSkill?: (idx: number | null) => void;
+  onNotify?: (msg: string) => void;
   reducedMotion: boolean;
 }
 
@@ -23,12 +30,18 @@ export function IslandPanelContent({
   onNavigate,
   onOpenFullGallery,
   onOpenFullContact,
+  onOpenResume,
+  onOpenProjectInGallery,
+  selectedSkillIdx = null,
+  onSelectSkill,
+  onNotify,
   reducedMotion,
 }: IslandPanelContentProps) {
   const [formSent, setFormSent] = useState(false);
   const [senderName, setSenderName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [senderMsg, setSenderMsg] = useState('');
+  const [copiedEmail, setCopiedEmail] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(
     null
   );
@@ -37,36 +50,48 @@ export function IslandPanelContent({
     setSelectedProject(null);
   }, [islandId]);
 
+  const copyText = async (text: string, label: string, markEmail = false) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (markEmail) {
+        setCopiedEmail(true);
+        window.setTimeout(() => setCopiedEmail(false), 1800);
+      }
+      onNotify?.(`Copied ${label}`);
+    } catch {
+      onNotify?.(`Could not copy ${label}`);
+    }
+  };
+
   if (islandId === 'home') {
     return (
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
           <p className="font-body text-base text-on-surface leading-relaxed text-pretty">
-            Hello! I’m Arjun Jayraj—a passionate Cloud Engineer and Web
-            Developer based in Bangalore, India, with expertise in creating
-            scalable cloud solutions and serene, memorable digital experiences.
+            Hello! I’m Arjun Jayraj—a BCA Cloud Computing student, Cloud & Web
+            Developer, and Aspiring DevOps Engineer based in Bengaluru, India.
           </p>
           <p className="font-body text-sm text-on-surface-variant leading-relaxed text-pretty">
-            With over 2 years of experience, my approach combines technical
-            precision in cloud infrastructure and DevOps automation with
-            timeless design principles.
+            Alongside building full-stack cloud and AI applications, I bring
+            athlete-level discipline and composure as a two-time National &
+            State MMA Champion and NCC C Certificate (Grade A) holder.
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
           {[
-            { val: '2+', label: 'Years Exp.' },
-            { val: '15+', label: 'Projects' },
-            { val: '10+', label: 'Happy Clients' },
+            { val: '2025–28', label: 'BCA Cloud' },
+            { val: '13+', label: 'GitHub Repos' },
+            { val: '2× Nat.', label: 'MMA Champ' },
           ].map((m) => (
             <div
               key={m.label}
               className="p-3 rounded-md bg-surface-container-low border border-champagne-gold/30 text-center"
             >
-              <div className="font-headline text-2xl font-semibold text-primary tabular-nums">
+              <div className="font-headline text-xl font-semibold text-primary tabular-nums">
                 {m.val}
               </div>
-              <div className="font-label text-xs text-on-surface-variant">
+              <div className="font-label text-[11px] text-on-surface-variant">
                 {m.label}
               </div>
             </div>
@@ -81,11 +106,11 @@ export function IslandPanelContent({
             {[
               {
                 title: 'Web Development',
-                desc: 'Responsive, high-performance web apps with modern architectures.',
+                desc: 'TypeScript, React, Next.js, and interactive Three.js experiences.',
               },
               {
                 title: 'Cloud Solutions',
-                desc: 'Scalable AWS & Azure infrastructure built for security and efficiency.',
+                desc: 'Scalable AWS, Azure & GCP hosting with reliable data pipelines.',
               },
               {
                 title: 'UI / UX Design',
@@ -93,7 +118,7 @@ export function IslandPanelContent({
               },
               {
                 title: 'DevOps',
-                desc: 'CI/CD pipelines, containerization, and reliable automation.',
+                desc: 'Linux, Docker containers, Git workflows, and GitHub Actions.',
               },
             ].map((s) => (
               <div
@@ -111,15 +136,42 @@ export function IslandPanelContent({
           </div>
         </div>
 
-        <a
-          href="mailto:arjunarkmma@gmail.com?subject=CV%20Request%20%E2%80%94%20Arjun%20Jayraj"
-          className="w-full py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-bold hover:bg-on-primary-container transition-colors inline-flex items-center justify-center gap-2"
-        >
-          <span className="material-symbols-outlined text-base" aria-hidden="true">
-            description
-          </span>
-          <span>Request CV</span>
-        </a>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={onOpenResume}
+            className="w-full py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-bold hover:bg-on-primary-container transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-base" aria-hidden="true">
+              description
+            </span>
+            <span>View & Print CV</span>
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href={SOCIAL_LINKS.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-2 rounded-full bg-surface-container-low border border-champagne-gold/45 text-on-surface font-label text-xs font-bold hover:bg-primary-container transition-colors inline-flex items-center justify-center gap-1.5"
+            >
+              <span className="material-symbols-outlined text-sm text-primary" aria-hidden="true">
+                code
+              </span>
+              <span>GitHub</span>
+            </a>
+            <a
+              href={SOCIAL_LINKS.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-2 rounded-full bg-surface-container-low border border-champagne-gold/45 text-on-surface font-label text-xs font-bold hover:bg-primary-container transition-colors inline-flex items-center justify-center gap-1.5"
+            >
+              <span className="material-symbols-outlined text-sm text-primary" aria-hidden="true">
+                person
+              </span>
+              <span>LinkedIn</span>
+            </a>
+          </div>
+        </div>
       </div>
     );
   }
@@ -129,22 +181,44 @@ export function IslandPanelContent({
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
           <h3 className="font-title text-base font-bold text-on-surface">
-            Orbiting Cloud & DevOps Disciplines
+            Orbiting Cloud & DevOps Crystals
           </h3>
+          <p className="font-body text-xs text-on-surface-variant">
+            Click any card below or click a crystal in the 3D scene to inspect it.
+          </p>
           <div className="grid grid-cols-2 gap-2">
-            {SKILLS_ORBIT.map((sk) => (
-              <div
-                key={sk.name}
-                className="p-3 rounded-xl bg-secondary-container/45 border border-sage-green flex flex-col gap-0.5"
-              >
-                <span className="font-title text-sm font-bold text-on-secondary-container">
-                  {sk.name}
-                </span>
-                <span className="font-label text-xs text-secondary">
-                  {sk.category}
-                </span>
-              </div>
-            ))}
+            {SKILLS_ORBIT.map((sk, idx) => {
+              const isSelected = selectedSkillIdx === idx;
+              return (
+                <button
+                  key={sk.name}
+                  type="button"
+                  onClick={() => onSelectSkill?.(isSelected ? null : idx)}
+                  className={`p-3 rounded-xl border flex flex-col gap-0.5 text-left transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-primary text-on-primary border-primary shadow-sm'
+                      : 'bg-secondary-container/45 border-sage-green hover:border-primary'
+                  }`}
+                >
+                  <span
+                    className={`font-title text-sm font-bold ${
+                      isSelected
+                        ? 'text-on-primary'
+                        : 'text-on-secondary-container'
+                    }`}
+                  >
+                    {sk.name}
+                  </span>
+                  <span
+                    className={`font-label text-xs ${
+                      isSelected ? 'text-on-primary/80' : 'text-secondary'
+                    }`}
+                  >
+                    {sk.category} · {sk.proficiency}%
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -164,9 +238,11 @@ export function IslandPanelContent({
                   </span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-surface-container-high overflow-hidden">
-                  <div
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${bar.pct}%` }}
+                    transition={{ duration: 0.6, ease: 'easeOut' }}
                     className="h-full rounded-full bg-primary"
-                    style={{ width: `${bar.pct}%` }}
                   />
                 </div>
               </div>
@@ -197,11 +273,9 @@ export function IslandPanelContent({
               <span className="uppercase tracking-wider">
                 {selectedProject.category}
               </span>
-              {selectedProject.featured && (
-                <span className="font-bold text-on-primary-container">
-                  · Featured
-                </span>
-              )}
+              <span className="font-bold text-on-primary-container">
+                · {selectedProject.status}
+              </span>
             </div>
             <h3 className="font-headline text-2xl font-semibold text-on-surface">
               {selectedProject.title}
@@ -263,19 +337,25 @@ export function IslandPanelContent({
                 <span>Visit Live Project</span>
               </a>
             )}
+            {selectedProject.repoUrl && (
+              <a
+                href={selectedProject.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 rounded-full bg-surface-container-low border border-champagne-gold/55 text-on-surface font-label text-sm font-bold hover:bg-primary-container transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <span className="material-symbols-outlined text-base text-primary" aria-hidden="true">
+                  code
+                </span>
+                <span>View Source on GitHub</span>
+              </a>
+            )}
             <button
               type="button"
-              onClick={() => onNavigate('contact')}
-              className={`w-full py-2.5 rounded-full font-label text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer ${
-                selectedProject.liveUrl
-                  ? 'bg-surface-container-low border border-champagne-gold/50 text-on-surface hover:bg-primary-container'
-                  : 'bg-primary text-on-primary hover:bg-on-primary-container'
-              }`}
+              onClick={() => onOpenProjectInGallery(selectedProject.id)}
+              className="w-full py-2 rounded-full text-primary font-label text-xs font-bold hover:bg-primary-container/60 transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-base" aria-hidden="true">
-                send
-              </span>
-              <span>Discuss Similar Project</span>
+              Inspect in Full Gallery →
             </button>
           </div>
         </div>
@@ -315,8 +395,7 @@ export function IslandPanelContent({
               </span>
             </div>
             <span className="font-label text-xs text-primary">
-              {proj.category}
-              {proj.featured ? ' · Featured' : ''}
+              {proj.category} · {proj.status}
             </span>
             <p className="font-body text-sm text-on-surface-variant text-pretty">
               {proj.description}
@@ -344,6 +423,7 @@ export function IslandPanelContent({
             >
               <span className="font-label text-xs text-primary uppercase tracking-wider">
                 {ach.tag}
+                {ach.period ? ` · ${ach.period}` : ''}
               </span>
               <h3 className="font-title text-base font-bold text-on-surface">
                 {ach.title}
@@ -357,20 +437,28 @@ export function IslandPanelContent({
 
         <div className="flex flex-col gap-2.5">
           <h3 className="font-title text-base font-bold text-on-surface">
-            Client Voices
+            Verified Credentials & Milestones
           </h3>
-          {TESTIMONIALS.map((t) => (
-            <blockquote
-              key={t.author}
+          {CREDENTIALS_AND_MILESTONES.map((item) => (
+            <div
+              key={item.title}
               className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/50 flex flex-col gap-1"
             >
-              <p className="font-body text-sm italic text-on-surface text-pretty">
-                “{t.quote}”
+              <span className="font-label text-[11px] font-bold uppercase tracking-wider text-primary">
+                {item.tag}
+              </span>
+              <h4 className="font-title text-sm font-bold text-on-surface">
+                {item.title}
+              </h4>
+              <p className="font-body text-xs text-on-surface-variant text-pretty">
+                {item.description}
               </p>
-              <footer className="font-label text-xs text-primary">
-                {t.author} — {t.role}
-              </footer>
-            </blockquote>
+              {item.quote && (
+                <p className="font-body text-xs italic text-primary pt-1">
+                  “{item.quote}”
+                </p>
+              )}
+            </div>
           ))}
         </div>
       </div>
@@ -403,7 +491,7 @@ export function IslandPanelContent({
           <p className="font-body text-sm text-on-surface-variant text-pretty">
             Bridging software development and resilient cloud
             operations—automating deployments with Docker, Git workflows, and
-            CI/CD pipelines on AWS and Azure.
+            GitHub Actions on AWS, Azure, and GCP.
           </p>
         </div>
 
@@ -411,16 +499,32 @@ export function IslandPanelContent({
           <span className="font-label text-xs text-on-surface uppercase tracking-wider">
             Philosophy
           </span>
-          <p className="font-body text-sm text-on-surface-variant text-pretty">
-            “Exploring Ideas. Building Possibilities.” — Continuous learning
-            keeps craft sharp, grounded, and ready for real-world scale.
+          <p className="font-body text-sm italic text-on-surface-variant text-pretty">
+            “Discipline and consistency conquer what talent alone cannot.”
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenResume}
+          className="w-full py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-bold hover:bg-on-primary-container transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-base" aria-hidden="true">
+            description
+          </span>
+          <span>Open Full Resume / CV</span>
+        </button>
       </div>
     );
   }
 
   if (islandId === 'contact') {
+    const mailtoHref =
+      `mailto:${SOCIAL_LINKS.email}?subject=` +
+      encodeURIComponent(`Portfolio Inquiry from ${senderName || 'Visitor'}`) +
+      '&body=' +
+      encodeURIComponent(`From: ${senderName} (${senderEmail})\n\n${senderMsg}`);
+
     return (
       <div className="flex flex-col gap-4">
         <button
@@ -435,25 +539,37 @@ export function IslandPanelContent({
         </button>
 
         <div className="grid grid-cols-1 gap-2">
-          <a
-            href="mailto:arjunarkmma@gmail.com"
-            className="p-3 rounded-xl bg-surface-container-low border border-champagne-gold/40 hover:bg-primary-container/50 transition-colors flex items-center gap-3"
-          >
-            <span className="material-symbols-outlined text-primary" aria-hidden="true">
-              mail
-            </span>
-            <div className="flex flex-col">
-              <span className="font-label text-xs text-on-surface-variant">
-                Email
+          <div className="p-3 rounded-xl bg-surface-container-low border border-champagne-gold/40 flex items-center justify-between gap-2">
+            <a
+              href={`mailto:${SOCIAL_LINKS.email}`}
+              className="flex items-center gap-3 min-w-0 hover:text-primary"
+            >
+              <span className="material-symbols-outlined text-primary shrink-0" aria-hidden="true">
+                mail
               </span>
-              <span className="font-body text-sm font-bold text-on-surface">
-                arjunarkmma@gmail.com
+              <div className="flex flex-col min-w-0">
+                <span className="font-label text-xs text-on-surface-variant">
+                  Email
+                </span>
+                <span className="font-body text-sm font-bold text-on-surface truncate">
+                  {SOCIAL_LINKS.email}
+                </span>
+              </div>
+            </a>
+            <button
+              type="button"
+              onClick={() => copyText(SOCIAL_LINKS.email, 'email address', true)}
+              aria-label="Copy email address"
+              className="w-8 h-8 rounded-full hover:bg-primary-container inline-flex items-center justify-center text-primary shrink-0 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-base">
+                {copiedEmail ? 'check' : 'content_copy'}
               </span>
-            </div>
-          </a>
+            </button>
+          </div>
 
           <a
-            href="tel:+919035299301"
+            href={SOCIAL_LINKS.phoneHref}
             className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/60 hover:bg-primary-container/50 transition-colors flex items-center gap-3"
           >
             <span className="material-symbols-outlined text-primary" aria-hidden="true">
@@ -464,7 +580,7 @@ export function IslandPanelContent({
                 Phone
               </span>
               <span className="font-body text-sm font-bold text-on-surface tabular-nums">
-                +91 9035299301
+                {SOCIAL_LINKS.phone}
               </span>
             </div>
           </a>
@@ -478,7 +594,7 @@ export function IslandPanelContent({
                 Location
               </span>
               <span className="font-body text-sm font-bold text-on-surface">
-                Bangalore, India
+                {SOCIAL_LINKS.location}
               </span>
             </div>
           </div>
@@ -486,7 +602,7 @@ export function IslandPanelContent({
 
         <div className="flex flex-wrap gap-2">
           <a
-            href="https://www.linkedin.com/in/arjun-jayraj-cloud"
+            href={SOCIAL_LINKS.linkedin}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary text-on-primary font-label text-xs font-bold hover:bg-on-primary-container transition-colors"
@@ -497,25 +613,56 @@ export function IslandPanelContent({
             <span>LinkedIn</span>
           </a>
           <a
-            href="mailto:arjunarkmma@gmail.com?subject=GitHub%20%26%20Portfolio%20Inquiry"
+            href={SOCIAL_LINKS.github}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-container-low border border-champagne-gold/50 text-on-surface font-label text-xs font-bold hover:bg-primary-container transition-colors"
           >
             <span className="material-symbols-outlined text-sm text-primary" aria-hidden="true">
               code
             </span>
-            <span>Request GitHub</span>
+            <span>GitHub</span>
           </a>
         </div>
 
         {formSent ? (
-          <div className="p-4 rounded-md bg-secondary-container text-on-secondary-container border border-sage-green flex flex-col gap-1">
+          <div className="p-4 rounded-md bg-secondary-container text-on-secondary-container border border-sage-green flex flex-col gap-2">
             <span className="font-title text-base font-bold">
-              Message Sent Across the Sky
+              Message Ready to Send
             </span>
-            <p className="font-body text-sm">
-              Thank you for reaching out. Arjun will respond to{' '}
-              {senderEmail || 'your inbox'} shortly.
+            <p className="font-body text-xs">
+              Open it in your email client or copy it to reach Arjun directly.
             </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a
+                href={mailtoHref}
+                className="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-bold"
+              >
+                Open Email Client
+              </a>
+              <button
+                type="button"
+                onClick={() =>
+                  copyText(
+                    `From: ${senderName} (${senderEmail})\n\n${senderMsg}`,
+                    'message'
+                  )
+                }
+                className="px-3.5 py-1.5 rounded-full bg-surface-container-low border border-outline-variant font-label text-xs font-bold cursor-pointer"
+              >
+                Copy Message
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormSent(false);
+                  setSenderMsg('');
+                }}
+                className="px-2 py-1.5 font-label text-xs font-bold text-primary hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
           </div>
         ) : (
           <form
@@ -556,7 +703,7 @@ export function IslandPanelContent({
               type="submit"
               className="w-full py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-bold hover:bg-on-primary-container transition-colors cursor-pointer"
             >
-              Send Message
+              Prepare Message
             </button>
           </form>
         )}

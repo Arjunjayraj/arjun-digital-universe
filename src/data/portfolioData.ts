@@ -8,6 +8,18 @@ export type IslandId =
 
 export type AppView = 'sanctuary' | 'world' | 'gallery' | 'contact';
 
+export type TimeOfDay = 'day' | 'sunset' | 'night';
+
+export const SOCIAL_LINKS = {
+  github: 'https://github.com/Arjunjayraj',
+  linkedin: 'https://www.linkedin.com/in/arjun-jayraj-cloud',
+  instagram: 'https://instagram.com/arjun_jayraj67',
+  email: 'arjunarkmma@gmail.com',
+  phone: '+91 9035299301',
+  phoneHref: 'tel:+919035299301',
+  location: 'Bengaluru, India',
+} as const;
+
 export interface IslandMeta {
   id: IslandId;
   number: string;
@@ -22,17 +34,47 @@ export interface IslandMeta {
   summary: string;
 }
 
+export type ProjectModelType =
+  | 'neural'
+  | 'commerce'
+  | 'shelf'
+  | 'sanctuary'
+  | 'database'
+  | 'cloud'
+  | 'analytics'
+  | 'mobile';
+
 export interface ProjectItem {
   id: string;
   title: string;
   category: string;
   filterGroup: 'Cloud & AI' | 'Web & UI/UX';
   featured: boolean;
+  status: 'Live' | 'Hackathon' | 'Open Source' | 'Architecture';
+  modelType: ProjectModelType;
   liveUrl?: string;
+  repoUrl?: string;
   stack: string[];
   description: string;
   architecture: string;
   highlights: string[];
+}
+
+export interface SkillOrbitItem {
+  name: string;
+  category: string;
+  proficiency: number;
+  description: string;
+  tools: string[];
+  relatedProjectIds: string[];
+}
+
+export interface CredentialItem {
+  title: string;
+  tag: string;
+  period?: string;
+  description: string;
+  quote?: string;
 }
 
 export const ARTWORK = {
@@ -73,7 +115,7 @@ export const ISLANDS: IslandMeta[] = [
     cameraPos: [12.5, 6.0, 8.0],
     cameraTarget: [12.5, 2.5, -3.5],
     summary:
-      'A living sky terrace where core cloud, DevOps, and software engineering disciplines orbit like luminous crystals.',
+      'A living sky terrace where core cloud, DevOps, and software engineering disciplines orbit like luminous crystals. Click any crystal to inspect its craft.',
   },
   {
     id: 'gallery',
@@ -87,21 +129,21 @@ export const ISLANDS: IslandMeta[] = [
     cameraPos: [-12.5, 6.8, 6.8],
     cameraTarget: [-12.5, 3.4, -5.0],
     summary:
-      'A translucent crystal pavilion housing holographic showcases of CareerPilot AI, FindKart, and cloud-native web applications.',
+      'A translucent crystal pavilion housing holographic showcases of CareerPilot AI, FindKart, ShelfSync, Aether, and cloud-native web applications.',
   },
   {
     id: 'achievements',
     number: '04',
     name: 'The Hall of Achievements',
     shortName: 'Achievements',
-    subtitle: 'NCC, Sports & Recognitions',
+    subtitle: 'NCC, Sports & Credentials',
     icon: 'trophy',
     accentClass: 'bg-dusty-blush text-on-surface',
     position: [8.8, -1.0, 9.5],
     cameraPos: [8.8, 3.4, 20.0],
     cameraTarget: [8.8, 0.6, 9.5],
     summary:
-      'A grand colonnade honoring discipline, leadership, athletics, hackathons, and client trust earned along the way.',
+      'A grand colonnade honoring discipline, national-level athletics, NCC leadership, campus recognition, and hackathon building.',
   },
   {
     id: 'library',
@@ -129,7 +171,7 @@ export const ISLANDS: IslandMeta[] = [
     cameraPos: [-14.2, 4.6, 13.8],
     cameraTarget: [-14.2, 1.6, 2.8],
     summary:
-      'A luminous champagne-gold archway opening direct channels to collaborate on cloud, DevOps, and web projects.',
+      'A luminous champagne-gold archway opening direct channels to collaborate on cloud, DevOps, AI, and web projects.',
   },
 ];
 
@@ -143,36 +185,100 @@ export const INTRO_CAMERA = {
   target: [0, 3.2, -1.0] as [number, number, number],
 };
 
-export const SKILLS_ORBIT = [
-  { name: 'AWS', category: 'Cloud Platform' },
-  { name: 'Linux', category: 'Systems & Shell' },
-  { name: 'Docker', category: 'Containers' },
-  { name: 'Python', category: 'Automation' },
-  { name: 'Git', category: 'Version Control' },
-  { name: 'Networking', category: 'Infrastructure' },
-  { name: 'SQL', category: 'Databases' },
-  { name: 'Cloud Computing', category: 'Architecture' },
+export const SKILLS_ORBIT: SkillOrbitItem[] = [
+  {
+    name: 'AWS',
+    category: 'Cloud Platform',
+    proficiency: 85,
+    description:
+      'Provisioning resilient compute, object storage, and least-privilege access policies alongside multi-cloud exploration on Azure and GCP.',
+    tools: ['EC2', 'S3', 'IAM', 'VPC', 'Azure', 'GCP'],
+    relatedProjectIds: ['cloud-database-hub', 'cloud-migration', 'careerpilot'],
+  },
+  {
+    name: 'Linux',
+    category: 'Systems & Shell',
+    proficiency: 84,
+    description:
+      'Comfortable managing Ubuntu environments, system services, permissions, SSH workflows, and automated shell utilities for cloud hosts.',
+    tools: ['Ubuntu', 'Bash', 'SSH', 'systemd', 'Permissions'],
+    relatedProjectIds: ['cloud-migration', 'cloud-database-hub'],
+  },
+  {
+    name: 'Docker',
+    category: 'Containers',
+    proficiency: 78,
+    description:
+      'Packaging web services and APIs into repeatable container images for consistent local development, testing, and CI/CD delivery.',
+    tools: ['Docker Engine', 'Compose', 'Multi-stage Builds', 'GitHub Actions'],
+    relatedProjectIds: ['shelfsync', 'cloud-migration'],
+  },
+  {
+    name: 'Python',
+    category: 'Automation & Data',
+    proficiency: 82,
+    description:
+      'Scripting cloud automation, backend utilities, and structured data workflows using Python, Pandas, and NumPy.',
+    tools: ['Python 3', 'Pandas', 'NumPy', 'Automation Scripts'],
+    relatedProjectIds: ['careerpilot', 'dashboard-analytics'],
+  },
+  {
+    name: 'Git',
+    category: 'Version Control',
+    proficiency: 90,
+    description:
+      'Collaborative branching, pull-request reviews, release tagging, and automated deployment pipelines via GitHub Actions, Vercel, and Netlify.',
+    tools: ['Git', 'GitHub', 'GitHub Actions', 'Vercel', 'Netlify'],
+    relatedProjectIds: ['aether-universe', 'findcart', 'careerpilot'],
+  },
+  {
+    name: 'Networking',
+    category: 'Infrastructure',
+    proficiency: 80,
+    description:
+      'Applying DNS resolution, IPv4 addressing, subnetting, HTTP/TLS security, and routing fundamentals to cloud architectures.',
+    tools: ['DNS', 'IP & Subnets', 'TCP/IP', 'HTTPS/TLS', 'Firewalls'],
+    relatedProjectIds: ['cloud-migration', 'cloud-database-hub'],
+  },
+  {
+    name: 'SQL',
+    category: 'Databases',
+    proficiency: 83,
+    description:
+      'Modeling relational schemas and integrating cloud-hosted data stores across MySQL, MongoDB, Firebase, and Supabase.',
+    tools: ['MySQL', 'SQL', 'MongoDB', 'Supabase', 'Firebase'],
+    relatedProjectIds: ['cloud-database-hub', 'dashboard-analytics', 'shelfsync'],
+  },
+  {
+    name: 'Cloud Computing',
+    category: 'Architecture',
+    proficiency: 88,
+    description:
+      'Combining full-stack React/TypeScript web craft with cloud hosting, AI APIs, and modern DevOps practices to ship end-to-end products.',
+    tools: ['React', 'TypeScript', 'Next.js', 'Node.js', 'Three.js'],
+    relatedProjectIds: ['aether-universe', 'careerpilot', 'findcart', 'shelfsync'],
+  },
 ];
 
 export const TECH_STACK_LIST = [
   'AWS (EC2, S3, IAM)',
   'Linux / Ubuntu',
-  'Docker',
-  'Python',
-  'JavaScript',
+  'Docker & GitHub Actions',
+  'Python (Pandas, NumPy)',
+  'TypeScript / JavaScript',
+  'React / Next.js / Three.js',
   'Git / GitHub',
   'Networking (DNS, IP, Subnet)',
-  'SQL / MongoDB',
-  'Cloud & Security',
+  'MySQL / MongoDB / Supabase',
 ];
 
 export const EXPERTISE_BARS = [
-  { label: 'HTML / CSS', pct: 95 },
-  { label: 'JavaScript', pct: 90 },
+  { label: 'HTML / CSS / Tailwind', pct: 95 },
+  { label: 'JavaScript / TypeScript', pct: 90 },
   { label: 'React / Next.js', pct: 88 },
-  { label: 'AWS / Cloud', pct: 85 },
-  { label: 'UI / UX Design', pct: 82 },
-  { label: 'DevOps / CI/CD', pct: 78 },
+  { label: 'AWS / Cloud Platforms', pct: 85 },
+  { label: 'UI / UX & 3D Web', pct: 84 },
+  { label: 'DevOps / Docker / CI/CD', pct: 78 },
 ];
 
 export const PROJECTS: ProjectItem[] = [
@@ -182,114 +288,152 @@ export const PROJECTS: ProjectItem[] = [
     category: 'AI & Cloud Architecture',
     filterGroup: 'Cloud & AI',
     featured: true,
-    stack: ['React', 'Cloud APIs', 'AI Guidance', 'AWS'],
+    status: 'Open Source',
+    modelType: 'neural',
+    repoUrl: 'https://github.com/Arjunjayraj/CareerPilot-AI',
+    stack: ['JavaScript', 'Node.js', 'AI APIs', 'Cloud'],
     description:
-      'Intelligent career navigation platform pairing AI-driven guidance with scalable cloud architecture and a serene user interface.',
+      'AI-powered career assistant providing personalized tech guidance, skill-gap assessments, and structured learning roadmaps.',
     architecture:
-      'Built with a modular React frontend, serverless cloud endpoints, and structured prompt orchestration for personalized learning roadmaps.',
+      'Built with a modular web frontend, Node.js orchestration layer, and prompt-driven AI endpoints designed for fast, contextual career recommendations.',
     highlights: [
       'AI-assisted skill gap mapping and role recommendations',
+      'Personalized step-by-step learning roadmaps for tech roles',
       'Responsive, distraction-free editorial interface',
-      'Cloud-native deployment ready for high concurrency',
     ],
   },
   {
     id: 'findcart',
-    title: 'FindKart (FindCart)',
+    title: 'FindKart (Build Bengaluru 2.0)',
     category: 'Smart Commerce Web App',
     filterGroup: 'Web & UI/UX',
     featured: true,
+    status: 'Live',
+    modelType: 'commerce',
     liveUrl: 'https://findkart-hackahon.netlify.app/',
-    stack: ['React', 'JavaScript', 'Tailwind CSS', 'Netlify'],
+    repoUrl: 'https://github.com/Arjunjayraj/findkart-hackathon',
+    stack: ['TypeScript', 'React', 'Tailwind CSS', 'Netlify'],
     description:
-      'Smart everyday shopping across India—electronics, fashion, home essentials, and curated daily deals delivered fast with Cash on Delivery.',
+      'High-impact hackathon commerce platform built during Build Bengaluru 2.0—featuring curated daily deals, fast discovery, and seamless checkout flows.',
     architecture:
-      'Hackathon-built e-commerce web app featuring 256-bit encrypted authentication, saved addresses, order management, and a fast responsive cart.',
+      'TypeScript & React single-page application deployed on Netlify with saved addresses, order management, persistent cart state, and clean responsive UX.',
     highlights: [
-      '100% Genuine verified sellers & Cash on Delivery at doorstep',
-      'Fast dispatch coverage across 19,000+ pin codes',
-      'Secure sign-in, saved addresses, and persistent cart',
+      'Built and shipped during Build Bengaluru 2.0 hackathon',
+      'Verified product catalog with Cash on Delivery support',
+      'Fast responsive cart, saved addresses, and smooth discovery',
     ],
   },
   {
-    id: 'ecommerce',
-    title: 'E-Commerce Platform',
-    category: 'Web Development',
-    filterGroup: 'Web & UI/UX',
-    featured: false,
-    stack: ['HTML/CSS', 'JavaScript', 'React', 'SQL'],
+    id: 'shelfsync',
+    title: 'ShelfSync (Hackathon)',
+    category: 'Smart Inventory & Cloud Sync',
+    filterGroup: 'Cloud & AI',
+    featured: true,
+    status: 'Hackathon',
+    modelType: 'shelf',
+    stack: ['React', 'Node.js', 'Cloud Sync', 'REST APIs'],
     description:
-      'Responsive full-stack storefront built with modern web technologies, clean product merchandising, and high-performance rendering.',
+      'Real-time inventory and retail shelf-tracking prototype designed under hackathon constraints to reduce stockouts and keep store teams synchronized.',
     architecture:
-      'Structured storefront architecture with clean state management and relational catalog modeling.',
+      'Event-driven dashboard backed by structured REST sync endpoints, surfacing live shelf status indicators, low-stock alerts, and quick restock actions.',
     highlights: [
-      'Conversion-focused product detail pages',
-      'Accessible navigation and checkout clarity',
+      'Instant shelf-health overview with low-stock threshold alerts',
+      'Fast barcode/SKU search tuned for store-floor responsiveness',
+      'Cloud-synced state keeping staff and managers aligned',
+    ],
+  },
+  {
+    id: 'aether-universe',
+    title: 'Aether — Digital Universe',
+    category: 'Interactive 3D Portfolio',
+    filterGroup: 'Web & UI/UX',
+    featured: true,
+    status: 'Live',
+    modelType: 'sanctuary',
+    liveUrl: 'https://jayraj-folio-spark.lovable.app/',
+    repoUrl: 'https://github.com/Arjunjayraj/arjun-digital-universe',
+    stack: ['React', 'Three.js', 'TypeScript', 'Tailwind CSS'],
+    description:
+      'Immersive 3D floating-island portfolio sanctuary showcasing Arjun’s cloud, DevOps, and web craft with Day/Sunset/Night skies, spatial audio, and an interactive guide.',
+    architecture:
+      'Custom procedural Three.js archipelago with cel-shaded shaders, animated waterfalls, orbiting skill crystals, hash routing, and zero-asset Web Audio synthesis.',
+    highlights: [
+      'Six clickable floating islands with dynamic sky cycle & auto-tour',
+      'Procedural Web Audio wind/pad soundscape & interactive chimes',
+      'Built-in Aether Guide assistant, ⌘K palette, and printable CV',
+    ],
+  },
+  {
+    id: 'cloud-database-hub',
+    title: 'Cloud & Database Hub',
+    category: 'Cloud Hosting & Data',
+    filterGroup: 'Cloud & AI',
+    featured: false,
+    status: 'Open Source',
+    modelType: 'database',
+    repoUrl: 'https://github.com/Arjunjayraj/my-first-cloud-project',
+    stack: ['HTML5', 'Cloud Hosting', 'SQL', 'Database Pipelines'],
+    description:
+      'Foundational full-stack cloud project integrating structured database pipelines with modern cloud hosting and deployment best practices.',
+    architecture:
+      'Clean web frontend wired to cloud-hosted database tables, documenting environment setup, schema design, and reliable deployment workflows.',
+    highlights: [
+      'End-to-end cloud hosting and relational data integration',
+      'Hands-on foundation in deployment configuration & security basics',
     ],
   },
   {
     id: 'cloud-migration',
-    title: 'Cloud Migration',
+    title: 'Cloud Infrastructure Blueprint',
     category: 'Cloud Solutions',
     filterGroup: 'Cloud & AI',
     featured: false,
-    stack: ['AWS', 'Azure', 'Linux', 'Networking'],
+    status: 'Architecture',
+    modelType: 'cloud',
+    stack: ['AWS', 'Azure', 'Linux', 'Docker', 'Networking'],
     description:
-      'Scalable infrastructure migration onto AWS and Azure, optimizing reliability, security posture, and operational cost-efficiency.',
+      'Reference multi-tier infrastructure architecture covering VPC segmentation, containerized workloads, automated backups, and IAM least-privilege policies.',
     architecture:
-      'Multi-tier VPC networking, automated instance provisioning, and monitored backup/recovery workflows.',
+      'Layered cloud network topology isolating public ingress, application containers, and private data stores with repeatable provisioning guidelines.',
     highlights: [
-      'Completed on schedule and within budget',
-      'Improved uptime and infrastructure resilience',
+      'Clear separation of public, compute, and database network tiers',
+      'Designed for reliability, cost visibility, and security posture',
     ],
   },
   {
     id: 'dashboard-analytics',
-    title: 'Dashboard Analytics',
+    title: 'Telemetry & Analytics Dashboard',
     category: 'Web App',
     filterGroup: 'Web & UI/UX',
     featured: false,
-    stack: ['React', 'Next.js', 'SQL', 'UI/UX'],
+    status: 'Architecture',
+    modelType: 'analytics',
+    stack: ['React', 'Next.js', 'SQL', 'Python'],
     description:
-      'Interactive telemetry and business analytics interface turning complex metrics into clear, actionable visual views.',
+      'Interactive telemetry and metrics workspace translating complex operational data into clear, scannable views with tabular numeric precision.',
     architecture:
-      'Modular data visualization grid with clean typographic hierarchy and tabular numeric alignment.',
+      'Modular widget grid combining typed data pipelines with calm visual hierarchy and responsive desktop-to-tablet layouts.',
     highlights: [
-      'At-a-glance KPI summaries and trend views',
-      'Responsive across desktop and tablet',
+      'At-a-glance KPI summaries and trend visualizations',
+      'Accessible typography and high-contrast status indicators',
     ],
   },
   {
     id: 'mobile-brand',
-    title: 'Mobile App UI',
+    title: 'Mobile Design System',
     category: 'UI/UX Design',
     filterGroup: 'Web & UI/UX',
     featured: false,
-    stack: ['UI/UX Design', 'Design Systems', 'Prototyping'],
+    status: 'Architecture',
+    modelType: 'mobile',
+    stack: ['UI/UX Design', 'Figma', 'Design Tokens', 'Prototyping'],
     description:
-      'Human-centered mobile interface systems and cohesive visual identities crafted for usability and accessibility.',
+      'Human-centered mobile interface system and visual identity crafted for accessibility, calm aesthetics, and seamless cross-screen consistency.',
     architecture:
-      'Tokenized color, typography, and spacing systems ensuring visual harmony across every screen.',
+      'Tokenized color, typography, elevation, and spacing scale engineered to translate smoothly from Figma prototypes into React & Tailwind.',
     highlights: [
-      'Accessible contrast and clear touch targets',
-      'Cohesive brand voice and visual language',
-    ],
-  },
-  {
-    id: 'portfolio-website',
-    title: 'Portfolio Website',
-    category: 'Web Development',
-    filterGroup: 'Web & UI/UX',
-    featured: false,
-    liveUrl: 'https://jayraj-folio-spark.lovable.app/',
-    stack: ['React', 'Three.js', 'Tailwind CSS', 'UI/UX'],
-    description:
-      'Personal portfolio showcasing cloud engineering, DevOps automation, and modern web craftsmanship.',
-    architecture:
-      'Evolved from a clean editorial web portfolio into Aether—an interactive 3D floating island sanctuary.',
-    highlights: [
-      'Authentic bio, skills, projects, and client testimonials',
-      'Responsive across desktop, tablet, and mobile',
+      'Accessible contrast ratios and ergonomic touch targets',
+      'Cohesive component specs bridging design and frontend code',
     ],
   },
 ];
@@ -301,55 +445,158 @@ export const ACHIEVEMENTS_PANEL_LIST = [
   'NCC C Certificate – Grade A',
   'All India Inter-University Nationals',
   'Unstop Campus Champion',
-  'Hackathons & Tech Events',
+  'Build Bengaluru 2.0 Hackathon Builder',
 ];
 
-export const ACHIEVEMENTS = [
+export const ACHIEVEMENTS: CredentialItem[] = [
   {
     title: 'NCC Journey & Grade A',
     tag: 'Leadership & Discipline',
+    period: 'C Certificate',
     description:
       'NCC C Certificate (Grade A) training instilling resilience, teamwork, ceremonial discipline, and community leadership.',
   },
   {
     title: 'National & State Athletics',
     tag: 'Combat Sports & Spirit',
+    period: 'Multi-Time Champion',
     description:
       'Two-time National & State MMA Champion, District-level MMA Champion, National-level BJJ Achievement, and All India Inter-University Nationals.',
   },
   {
     title: 'Hackathons & Campus Recognition',
-    tag: 'Innovation',
+    tag: 'Innovation & Community',
+    period: 'Build Bengaluru 2.0',
     description:
-      'Unstop Campus Champion and hands-on problem solver in technical hackathons—prototyping cloud-native and AI-assisted applications.',
+      'Unstop Campus Champion and hands-on builder in technical hackathons—prototyping cloud-native, commerce, and AI-assisted apps like FindKart and ShelfSync.',
   },
 ];
 
-export const TESTIMONIALS = [
+export const CREDENTIALS_AND_MILESTONES: CredentialItem[] = [
   {
-    quote:
-      'Delivered exceptional work on our cloud migration project. His expertise and professionalism exceeded our expectations. The project was completed on time and within budget.',
-    author: 'Sarah Johnson',
-    role: 'CEO, TechStart',
+    title: 'Athlete Mindset in Engineering',
+    tag: 'Core Philosophy',
+    description:
+      'Bringing high focus, consistency, and rapid problem-solving grit from competitive martial arts directly into software delivery and cloud architecture.',
+    quote: 'Discipline and consistency conquer what talent alone cannot.',
   },
   {
-    quote:
-      'The website built for us increased our conversions by 150%. The attention to detail and understanding of user experience is remarkable.',
-    author: 'Michael Chen',
-    role: 'Product Manager, InnovateCo',
+    title: 'NCC ‘C’ Certificate — Grade A',
+    tag: 'Verified Credential',
+    description:
+      'Awarded Grade A in the National Cadet Corps C Certificate—demonstrating sustained leadership, team coordination, and composure under pressure.',
   },
   {
-    quote:
-      'Working together was a pleasure. He understood our vision and brought it to life beautifully. The creative approach combined with technical skills is truly impressive.',
-    author: 'Emily Davis',
-    role: 'Creative Director, DesignHub',
+    title: 'Unstop Campus Champion',
+    tag: 'Campus Leadership',
+    description:
+      'Recognized at Kristu Jayanti University for driving student participation across coding challenges, hackathons, and technical opportunities.',
+  },
+  {
+    title: 'Build Bengaluru 2.0 Hackathon',
+    tag: 'Shipping Under Pressure',
+    description:
+      'Architected and deployed full-stack prototypes including FindKart and ShelfSync—moving rapidly from concept to working cloud-deployed products.',
+  },
+  {
+    title: 'Cloud & DevOps Continuous Track',
+    tag: 'Hands-On Labs',
+    description:
+      'Actively practicing infrastructure and automation across AWS, Azure, Google Cloud, Linux, Docker, Firebase, Supabase, and GitHub Actions.',
   },
 ];
 
 export const LIBRARY_TOPICS = [
   'Cloud Computing',
-  'Programming',
+  'Programming & TypeScript',
   'Computer Networks',
-  'Linux',
+  'Linux Administration',
   'Database Management',
 ];
+
+export const CV_DATA = {
+  name: 'Arjun Jayraj',
+  headline: 'BCA Cloud Computing Student · Cloud & Web Developer · Aspiring DevOps Engineer',
+  location: 'Bengaluru, India',
+  email: SOCIAL_LINKS.email,
+  phone: SOCIAL_LINKS.phone,
+  linkedin: SOCIAL_LINKS.linkedin,
+  github: SOCIAL_LINKS.github,
+  instagram: SOCIAL_LINKS.instagram,
+  summary:
+    'Cloud Computing undergraduate at Kristu Jayanti University (2025–2028) and National-level MMA Champion applying athlete-level discipline, resilience, and speed to build scalable web applications, AI-assisted tools, and resilient cloud infrastructure.',
+  quote: 'Discipline and consistency conquer what talent alone cannot.',
+  education: [
+    {
+      degree: 'Bachelor of Computer Applications (BCA) — Cloud Computing',
+      institution: 'Kristu Jayanti University, Bengaluru',
+      period: '2025 – 2028',
+      focus:
+        'Cloud Computing, Computer Networks (DNS/IP/Subnetting), Linux Administration, Database Management Systems, and Modern Software Engineering.',
+    },
+  ],
+  skillGroups: [
+    {
+      title: 'Cloud & DevOps',
+      items: ['AWS (EC2, S3, IAM)', 'Azure', 'Google Cloud', 'Docker', 'GitHub Actions', 'Firebase', 'Vercel', 'Netlify', 'Linux / Ubuntu'],
+    },
+    {
+      title: 'Frontend & Web',
+      items: ['TypeScript', 'JavaScript', 'React', 'Next.js', 'Three.js / WebGL', 'Astro', 'Tailwind CSS', 'HTML5 / CSS3'],
+    },
+    {
+      title: 'Backend, Data & Languages',
+      items: ['Node.js', 'Python', 'Java', 'C++', 'MySQL / SQL', 'MongoDB', 'Supabase', 'Pandas / NumPy'],
+    },
+    {
+      title: 'Tools & Design',
+      items: ['Git & GitHub', 'Figma', 'Canva', 'UI/UX Design Systems', 'REST APIs', 'Networking Fundamentals'],
+    },
+  ],
+  selectedProjects: [
+    {
+      title: 'Aether — Digital Universe',
+      role: 'Creator & 3D Web Developer',
+      stack: 'React · Three.js · TypeScript · Tailwind CSS',
+      summary: 'Interactive 3D floating-island portfolio with dynamic sky cycle, Web Audio soundscape, auto-tour, and AI-style guide.',
+      repoUrl: 'https://github.com/Arjunjayraj/arjun-digital-universe',
+      liveUrl: 'https://jayraj-folio-spark.lovable.app/',
+    },
+    {
+      title: 'CareerPilot AI',
+      role: 'Full-Stack Developer',
+      stack: 'JavaScript · Node.js · AI APIs',
+      summary: 'AI-powered career assistant providing skill-gap analysis, tech role guidance, and personalized learning roadmaps.',
+      repoUrl: 'https://github.com/Arjunjayraj/CareerPilot-AI',
+    },
+    {
+      title: 'FindKart (Build Bengaluru 2.0)',
+      role: 'Frontend & Product Builder',
+      stack: 'TypeScript · React · Tailwind CSS · Netlify',
+      summary: 'Hackathon e-commerce platform shipped for Build Bengaluru 2.0 with persistent cart, address management, and fast discovery.',
+      repoUrl: 'https://github.com/Arjunjayraj/findkart-hackathon',
+      liveUrl: 'https://findkart-hackahon.netlify.app/',
+    },
+    {
+      title: 'ShelfSync (Hackathon)',
+      role: 'Builder',
+      stack: 'React · Node.js · REST APIs · Cloud Sync',
+      summary: 'Real-time retail shelf tracking and low-stock alert dashboard prototyped under hackathon constraints.',
+    },
+    {
+      title: 'Cloud & Database Hub',
+      role: 'Cloud Developer',
+      stack: 'HTML5 · Cloud Hosting · SQL',
+      summary: 'Full-stack cloud project integrating relational database pipelines with clean cloud deployment practices.',
+      repoUrl: 'https://github.com/Arjunjayraj/my-first-cloud-project',
+    },
+  ],
+  honors: [
+    'Two-time National & State MMA Champion',
+    'District-level MMA Champion & National-level BJJ Achievement',
+    'All India Inter-University Nationals Representative',
+    'NCC ‘C’ Certificate — Grade A',
+    'Unstop Campus Champion — Kristu Jayanti University',
+    'Build Bengaluru 2.0 Hackathon Builder',
+  ],
+} as const;

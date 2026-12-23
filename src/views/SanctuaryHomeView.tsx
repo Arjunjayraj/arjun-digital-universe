@@ -1,8 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { motion } from 'motion/react';
 import {
   ACHIEVEMENTS_PANEL_LIST,
   ARTWORK,
   LIBRARY_TOPICS,
+  PROJECTS,
+  SOCIAL_LINKS,
   TECH_STACK_LIST,
   type AppView,
   type IslandId,
@@ -12,11 +15,19 @@ import { ResilientImage } from '../components/ResilientImage';
 interface SanctuaryHomeViewProps {
   onEnterWorld: (initialIsland?: IslandId | null) => void;
   onNavigateView: (view: AppView, projectTitle?: string) => void;
+  onOpenCommandPalette: () => void;
+  onOpenResume: () => void;
+  onOpenProject: (projectId: string) => void;
+  onNotify?: (msg: string) => void;
 }
 
 export function SanctuaryHomeView({
   onEnterWorld,
   onNavigateView,
+  onOpenCommandPalette,
+  onOpenResume,
+  onOpenProject,
+  onNotify,
 }: SanctuaryHomeViewProps) {
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -45,7 +56,25 @@ export function SanctuaryHomeView({
   const handleQuickSubmit = (ev: FormEvent) => {
     ev.preventDefault();
     setMsgSent(true);
+    onNotify?.('Quick message ready — open email client or copy');
   };
+
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onNotify?.(`Copied ${label}`);
+    } catch {
+      onNotify?.(`Could not copy ${label}`);
+    }
+  };
+
+  const quickMailto =
+    `mailto:${SOCIAL_LINKS.email}?subject=` +
+    encodeURIComponent(`Portfolio Note from ${msgName || 'Visitor'}`) +
+    '&body=' +
+    encodeURIComponent(`From: ${msgName} (${msgEmail})\n\n${msgBody}`);
+
+  const featuredProjects = PROJECTS.filter((p) => p.featured).slice(0, 4);
 
   return (
     <div className="min-h-screen w-full bg-surface text-on-surface flex flex-col">
@@ -65,7 +94,7 @@ export function SanctuaryHomeView({
           <div className="hero-scrim absolute inset-0" />
 
           {/* Clean 3-Zone Top Bar */}
-          <header className="relative z-20 px-6 sm:px-8 py-5 flex items-center justify-between gap-8">
+          <header className="relative z-20 px-6 sm:px-8 py-5 flex items-center justify-between gap-4">
             <a
               href="#top"
               className="inline-flex items-center gap-2 text-on-surface whitespace-nowrap shrink-0"
@@ -83,7 +112,7 @@ export function SanctuaryHomeView({
 
             <nav
               aria-label="Primary Navigation"
-              className="hidden md:flex items-center gap-6"
+              className="hidden md:flex items-center gap-5"
             >
               {[
                 { label: 'Home', id: 'island-home' },
@@ -103,7 +132,30 @@ export function SanctuaryHomeView({
               ))}
             </nav>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                aria-label="Quick Jump Command Palette"
+                className="hidden lg:inline-flex items-center gap-1 px-3 py-1.5 rounded-full ivory-card border border-outline-variant/60 text-on-surface-variant hover:border-primary hover:text-primary transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span className="material-symbols-outlined text-sm text-primary" aria-hidden="true">
+                  search
+                </span>
+                <span className="font-mono text-[11px]">⌘K</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenResume}
+                className="hidden sm:inline-flex items-center gap-1 px-3.5 py-2 rounded-full ivory-card border border-champagne-gold/50 text-on-surface font-label text-xs font-bold uppercase tracking-wider hover:bg-primary-container transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-sm text-primary" aria-hidden="true">
+                  description
+                </span>
+                <span>CV</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => onEnterWorld(null)}
@@ -150,11 +202,36 @@ export function SanctuaryHomeView({
                   {item.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  onOpenResume();
+                }}
+                className="px-3 py-2 rounded-xl text-left font-body text-sm font-bold text-primary hover:bg-primary-container cursor-pointer"
+              >
+                View CV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  onEnterWorld(null);
+                }}
+                className="px-3 py-2 rounded-xl text-left font-body text-sm font-bold text-primary hover:bg-primary-container cursor-pointer"
+              >
+                Enter 3D World
+              </button>
             </nav>
           )}
 
           {/* Hero Typography & CTA */}
-          <div className="relative z-10 px-6 sm:px-8 py-8 flex flex-col items-start gap-4 max-w-xl">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: 'easeOut' }}
+            className="relative z-10 px-6 sm:px-8 py-8 flex flex-col items-start gap-4 max-w-xl"
+          >
             <h1 className="font-display text-4xl sm:text-[56px] sm:leading-[64px] text-on-surface tracking-tight uppercase font-medium text-balance">
               ARJUN JAYRAJ
             </h1>
@@ -162,20 +239,32 @@ export function SanctuaryHomeView({
               Exploring Ideas. Building Possibilities.
             </p>
             <p className="font-body text-base text-on-surface">
-              Cloud Computing Student · Aspiring DevOps Engineer · Technology
-              Enthusiast
+              Cloud Computing Student · Aspiring DevOps Engineer · National MMA
+              Champion
             </p>
-            <button
-              type="button"
-              onClick={() => onEnterWorld(null)}
-              className="mt-1 inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-surface-container-high/95 border border-champagne-gold/60 text-on-surface font-label text-sm font-bold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-colors shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>ENTER MY WORLD</span>
-              <span className="material-symbols-outlined text-base" aria-hidden="true">
-                arrow_forward
-              </span>
-            </button>
-          </div>
+            <div className="flex flex-wrap items-center gap-3 mt-1">
+              <button
+                type="button"
+                onClick={() => onEnterWorld(null)}
+                className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-surface-container-high/95 border border-champagne-gold/60 text-on-surface font-label text-sm font-bold uppercase tracking-wider hover:bg-primary hover:text-on-primary transition-colors shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>ENTER MY WORLD</span>
+                <span className="material-symbols-outlined text-base" aria-hidden="true">
+                  arrow_forward
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenResume}
+                className="inline-flex items-center gap-1.5 px-5 py-3.5 rounded-full ivory-card border border-champagne-gold/50 text-on-surface font-label text-xs font-bold uppercase tracking-wider hover:bg-primary-container transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base text-primary" aria-hidden="true">
+                  description
+                </span>
+                <span>Resume / CV</span>
+              </button>
+            </div>
+          </motion.div>
 
           {/* Bottom-left scroll hint */}
           <button
@@ -205,9 +294,8 @@ export function SanctuaryHomeView({
               </h2>
             </div>
             <p className="font-body text-sm text-on-surface-variant text-pretty">
-              Not just a website, but an immersive 3D world. Explore different
-              islands, discover your journey, and experience the story of Arjun
-              Jayraj.
+              Not just a website, but an immersive 3D world with Day/Sunset/Night
+              skies, ambient audio, an auto-tour, and an interactive sanctuary guide.
             </p>
           </div>
 
@@ -216,22 +304,22 @@ export function SanctuaryHomeView({
               {
                 icon: 'public',
                 title: 'Interactive 3D World',
-                desc: 'Rotate, zoom and explore the floating islands.',
+                desc: 'Dynamic skies, clickable skill crystals, auto-tour & mini-map.',
+              },
+              {
+                icon: 'music_note',
+                title: 'Ambient Web Audio',
+                desc: 'Synthesized sky wind, mood pads & pentatonic island chimes.',
               },
               {
                 icon: 'auto_awesome',
-                title: 'Beautiful & Elegant Design',
-                desc: 'Aesthetic, calm and premium visual experience.',
+                title: 'Aether Guide & ⌘K Jump',
+                desc: 'Ask about Arjun’s journey or teleport anywhere instantly.',
               },
               {
-                icon: 'layers',
-                title: 'All Your Details',
-                desc: 'Projects, skills, achievements, education and more.',
-              },
-              {
-                icon: 'devices',
-                title: 'Smooth & Responsive',
-                desc: 'Works perfectly on all devices.',
+                icon: 'description',
+                title: 'Interactive Resume / CV',
+                desc: 'Printable, formatted curriculum vitae with real project links.',
               },
             ].map((feat) => (
               <div key={feat.title} className="flex items-start gap-4">
@@ -314,8 +402,12 @@ export function SanctuaryHomeView({
       {/* 3. SIX FANTASY SANCTUARY PANELS (2x3 GRID) */}
       <main className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1 bg-surface p-1">
         {/* PANEL 1: THE HOME */}
-        <article
+        <motion.article
           id="island-home"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.12 }}
+          transition={{ duration: 0.45 }}
           className="relative min-h-[380px] rounded-sm overflow-hidden flex flex-col justify-between p-6"
         >
           <ResilientImage
@@ -337,8 +429,8 @@ export function SanctuaryHomeView({
             </h3>
             <p className="font-body text-sm text-on-surface-variant text-pretty">
               BCA Cloud Computing Student at Kristu Jayanti University,
-              Bengaluru. Passionate about cloud technologies, DevOps,
-              cybersecurity and building real-world digital solutions.
+              Bengaluru. Passionate about cloud technologies, DevOps, AI, and
+              building real-world digital solutions.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
@@ -360,11 +452,15 @@ export function SanctuaryHomeView({
               </button>
             </div>
           </div>
-        </article>
+        </motion.article>
 
         {/* PANEL 2: KNOWLEDGE GARDEN */}
-        <article
+        <motion.article
           id="island-garden"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.12 }}
+          transition={{ duration: 0.45, delay: 0.05 }}
           className="relative min-h-[380px] rounded-sm overflow-hidden flex flex-col justify-between p-6"
         >
           <ResilientImage
@@ -413,11 +509,15 @@ export function SanctuaryHomeView({
               ))}
             </div>
           </div>
-        </article>
+        </motion.article>
 
         {/* PANEL 3: PROJECT GALLERY */}
-        <article
+        <motion.article
           id="island-gallery"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.12 }}
+          transition={{ duration: 0.45, delay: 0.1 }}
           className="relative min-h-[380px] rounded-sm overflow-hidden flex flex-col justify-between p-6"
         >
           <ResilientImage
@@ -437,14 +537,14 @@ export function SanctuaryHomeView({
 
           <div className="relative z-10 flex flex-col sm:flex-row items-end justify-between gap-3">
             <div className="hidden sm:flex flex-col gap-1.5 max-w-[140px] pb-1">
-              {['CareerPilot AI', 'FindKart', 'My Portfolio'].map((holo) => (
+              {featuredProjects.slice(0, 3).map((holo) => (
                 <button
-                  key={holo}
+                  key={holo.id}
                   type="button"
-                  onClick={() => onNavigateView('gallery')}
-                  className="ivory-card px-3 py-1 rounded-xl border border-powder-blue text-left font-label text-xs font-bold text-on-surface hover:border-primary transition-colors cursor-pointer whitespace-nowrap"
+                  onClick={() => onOpenProject(holo.id)}
+                  className="ivory-card px-3 py-1 rounded-xl border border-powder-blue text-left font-label text-xs font-bold text-on-surface hover:border-primary transition-colors cursor-pointer whitespace-nowrap truncate"
                 >
-                  {holo}
+                  {holo.title.split(' (')[0]}
                 </button>
               ))}
             </div>
@@ -454,41 +554,49 @@ export function SanctuaryHomeView({
                 Featured Projects
               </h3>
               <div className="flex flex-col gap-1.5">
-                {[
-                  { name: 'CareerPilot AI' },
-                  {
-                    name: 'FindCart',
-                    url: 'https://findkart-hackahon.netlify.app/',
-                  },
-                  {
-                    name: 'Personal Portfolio',
-                    url: 'https://jayraj-folio-spark.lovable.app/',
-                  },
-                  { name: 'ShelfSync (Hackathon)' },
-                ].map((p) => (
+                {featuredProjects.map((p) => (
                   <div
-                    key={p.name}
+                    key={p.id}
                     className="flex items-center justify-between gap-1 font-body text-sm text-on-surface"
                   >
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-champagne-gold text-xs" aria-hidden="true">
+                    <button
+                      type="button"
+                      onClick={() => onOpenProject(p.id)}
+                      className="inline-flex items-center gap-1.5 hover:text-primary text-left cursor-pointer truncate"
+                    >
+                      <span className="material-symbols-outlined text-champagne-gold text-xs shrink-0" aria-hidden="true">
                         spark
                       </span>
-                      <span>{p.name}</span>
-                    </span>
-                    {p.url && (
-                      <a
-                        href={p.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${p.name}`}
-                        className="text-primary hover:text-on-primary-container"
-                      >
-                        <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                          open_in_new
-                        </span>
-                      </a>
-                    )}
+                      <span className="truncate">{p.title.split(' (')[0]}</span>
+                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {p.repoUrl && (
+                        <a
+                          href={p.repoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${p.title} GitHub repository`}
+                          className="text-on-surface-variant hover:text-primary"
+                        >
+                          <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                            code
+                          </span>
+                        </a>
+                      )}
+                      {p.liveUrl && (
+                        <a
+                          href={p.liveUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${p.title}`}
+                          className="text-primary hover:text-on-primary-container"
+                        >
+                          <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                            open_in_new
+                          </span>
+                        </a>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -504,11 +612,15 @@ export function SanctuaryHomeView({
               </button>
             </div>
           </div>
-        </article>
+        </motion.article>
 
         {/* PANEL 4: HALL OF ACHIEVEMENTS */}
-        <article
+        <motion.article
           id="island-achievements"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.12 }}
+          transition={{ duration: 0.45 }}
           className="relative min-h-[380px] rounded-sm overflow-hidden flex flex-col justify-between p-6"
         >
           <ResilientImage
@@ -543,17 +655,21 @@ export function SanctuaryHomeView({
               onClick={() => onEnterWorld('achievements')}
               className="self-start mt-1 font-label text-xs font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
-              <span>Inspect Hall & Testimonials</span>
+              <span>Inspect Hall & Credentials</span>
               <span className="material-symbols-outlined text-sm" aria-hidden="true">
                 arrow_forward
               </span>
             </button>
           </div>
-        </article>
+        </motion.article>
 
         {/* PANEL 5: THE LIBRARY */}
-        <article
+        <motion.article
           id="island-library"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.12 }}
+          transition={{ duration: 0.45, delay: 0.05 }}
           className="relative min-h-[380px] rounded-sm overflow-hidden flex flex-col justify-between p-6"
         >
           <ResilientImage
@@ -590,11 +706,15 @@ export function SanctuaryHomeView({
               </div>
             ))}
           </div>
-        </article>
+        </motion.article>
 
         {/* PANEL 6: CONTACT PORTAL */}
-        <article
+        <motion.article
           id="island-contact"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.12 }}
+          transition={{ duration: 0.45, delay: 0.1 }}
           className="relative min-h-[380px] rounded-sm overflow-hidden flex flex-col justify-between p-6"
         >
           <ResilientImage
@@ -624,7 +744,20 @@ export function SanctuaryHomeView({
           <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
             <div className="ivory-card p-4 rounded-md border border-champagne-gold/40 flex flex-col gap-2">
               <a
-                href="https://www.linkedin.com/in/arjun-jayraj-cloud"
+                href={SOCIAL_LINKS.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex flex-col hover:text-primary"
+              >
+                <span className="font-title text-sm font-bold text-on-surface">
+                  GitHub
+                </span>
+                <span className="font-label text-xs text-on-surface-variant truncate">
+                  github.com/Arjunjayraj
+                </span>
+              </a>
+              <a
+                href={SOCIAL_LINKS.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex flex-col hover:text-primary"
@@ -636,28 +769,27 @@ export function SanctuaryHomeView({
                   in/arjun-jayraj-cloud
                 </span>
               </a>
-              <a
-                href="mailto:arjunarkmma@gmail.com"
-                className="flex flex-col hover:text-primary"
-              >
-                <span className="font-title text-sm font-bold text-on-surface">
-                  Email
-                </span>
-                <span className="font-label text-xs text-on-surface-variant truncate">
-                  arjunarkmma@gmail.com
-                </span>
-              </a>
-              <a
-                href="tel:+919035299301"
-                className="flex flex-col hover:text-primary"
-              >
-                <span className="font-title text-sm font-bold text-on-surface">
-                  Phone
-                </span>
-                <span className="font-label text-xs text-on-surface-variant tabular-nums">
-                  +91 9035299301
-                </span>
-              </a>
+              <div className="flex items-center justify-between gap-1">
+                <a
+                  href={`mailto:${SOCIAL_LINKS.email}`}
+                  className="flex flex-col min-w-0 hover:text-primary"
+                >
+                  <span className="font-title text-sm font-bold text-on-surface">
+                    Email
+                  </span>
+                  <span className="font-label text-xs text-on-surface-variant truncate">
+                    {SOCIAL_LINKS.email}
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  aria-label="Copy email address"
+                  onClick={() => copyText(SOCIAL_LINKS.email, 'email address')}
+                  className="w-7 h-7 rounded-full hover:bg-primary-container inline-flex items-center justify-center text-primary shrink-0 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm">content_copy</span>
+                </button>
+              </div>
             </div>
 
             <div className="ivory-card p-4 rounded-md border border-champagne-gold/40 flex flex-col gap-1.5">
@@ -665,20 +797,40 @@ export function SanctuaryHomeView({
                 Send a Message
               </h3>
               {msgSent ? (
-                <div className="flex flex-col gap-2 py-2">
-                  <p className="font-body text-sm text-secondary">
-                    Thank you! Your message has been sent.
+                <div className="flex flex-col gap-2 py-1">
+                  <p className="font-body text-xs text-secondary">
+                    Ready to send via email client or clipboard:
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMsgSent(false);
-                      setMsgBody('');
-                    }}
-                    className="self-start font-label text-xs font-bold text-primary hover:underline cursor-pointer"
-                  >
-                    Send another note
-                  </button>
+                  <div className="flex flex-wrap gap-1.5">
+                    <a
+                      href={quickMailto}
+                      className="px-3 py-1 rounded-full bg-primary text-on-primary font-label text-[11px] font-bold"
+                    >
+                      Open Email
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(
+                          `From: ${msgName} (${msgEmail})\n\n${msgBody}`,
+                          'message'
+                        )
+                      }
+                      className="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-[11px] font-bold cursor-pointer"
+                    >
+                      Copy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMsgSent(false);
+                        setMsgBody('');
+                      }}
+                      className="px-2 py-1 font-label text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <form
@@ -713,7 +865,7 @@ export function SanctuaryHomeView({
                     type="submit"
                     className="w-full py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-bold hover:bg-on-primary-container transition-colors inline-flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <span>Send Message</span>
+                    <span>Prepare Message</span>
                     <span className="material-symbols-outlined text-sm" aria-hidden="true">
                       arrow_forward
                     </span>
@@ -722,7 +874,7 @@ export function SanctuaryHomeView({
               )}
             </div>
           </div>
-        </article>
+        </motion.article>
       </main>
 
       {/* 4. FOOTER */}
@@ -730,7 +882,18 @@ export function SanctuaryHomeView({
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <a
-              href="https://www.linkedin.com/in/arjun-jayraj-cloud"
+              href={SOCIAL_LINKS.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub"
+              className="w-8 h-8 rounded-full border border-outline-variant/60 flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary transition-colors"
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                code
+              </span>
+            </a>
+            <a
+              href={SOCIAL_LINKS.linkedin}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="LinkedIn"
@@ -741,7 +904,7 @@ export function SanctuaryHomeView({
               </span>
             </a>
             <a
-              href="mailto:arjunarkmma@gmail.com"
+              href={`mailto:${SOCIAL_LINKS.email}`}
               aria-label="Email"
               className="w-8 h-8 rounded-full border border-outline-variant/60 flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary transition-colors"
             >
@@ -760,6 +923,16 @@ export function SanctuaryHomeView({
                 link
               </span>
             </a>
+            <button
+              type="button"
+              onClick={onOpenResume}
+              aria-label="Open Resume / CV"
+              className="w-8 h-8 rounded-full border border-outline-variant/60 flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                description
+              </span>
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 font-headline text-lg tracking-widest uppercase text-on-surface font-semibold">
@@ -784,9 +957,13 @@ export function SanctuaryHomeView({
           role="dialog"
           aria-modal="true"
           aria-label="Arjun Jayraj Profile"
+          onClick={() => setAboutModalOpen(false)}
           className="fixed inset-0 z-50 bg-on-surface/35 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-2xl bg-surface rounded-lg border border-champagne-gold/50 p-8 shadow-2xl flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
+          <div
+            onClick={(ev) => ev.stopPropagation()}
+            className="w-full max-w-2xl bg-surface rounded-lg border border-champagne-gold/50 p-8 shadow-2xl flex flex-col gap-4 max-h-[85vh] overflow-y-auto"
+          >
             <header className="flex items-start justify-between gap-4 border-b border-outline-variant/40 pb-4">
               <div>
                 <span className="font-label text-xs text-primary uppercase tracking-wider">
@@ -810,16 +987,20 @@ export function SanctuaryHomeView({
 
             <p className="font-body text-base text-on-surface text-pretty">
               BCA Cloud Computing Student at Kristu Jayanti University,
-              Bengaluru (2025 – 2028) and Cloud Engineer & Web Developer with 2+
-              years of experience crafting scalable infrastructure and modern
-              web applications.
+              Bengaluru (2025 – 2028), Cloud & Web Developer, and two-time
+              National & State MMA Champion applying athlete-level discipline to
+              modern cloud infrastructure and interactive software.
             </p>
+
+            <blockquote className="px-4 py-3 rounded-md bg-primary-container/50 border-l-2 border-champagne-gold font-body text-sm italic text-on-surface">
+              “Discipline and consistency conquer what talent alone cannot.”
+            </blockquote>
 
             <div className="grid grid-cols-3 gap-3">
               {[
-                { v: '2+', l: 'Years Exp.' },
-                { v: '15+', l: 'Projects' },
-                { v: '10+', l: 'Happy Clients' },
+                { v: '2025–28', l: 'BCA Cloud' },
+                { v: '13+', l: 'GitHub Repos' },
+                { v: '2× Nat.', l: 'MMA Champ' },
               ].map((s) => (
                 <div
                   key={s.l}
@@ -836,12 +1017,16 @@ export function SanctuaryHomeView({
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href="mailto:arjunarkmma@gmail.com?subject=CV%20Request%20%E2%80%94%20Arjun%20Jayraj"
-                className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-bold hover:bg-on-primary-container transition-colors"
+              <button
+                type="button"
+                onClick={() => {
+                  setAboutModalOpen(false);
+                  onOpenResume();
+                }}
+                className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-bold hover:bg-on-primary-container transition-colors cursor-pointer"
               >
-                Request CV via Email
-              </a>
+                View Interactive Resume / CV
+              </button>
               <button
                 type="button"
                 onClick={() => {

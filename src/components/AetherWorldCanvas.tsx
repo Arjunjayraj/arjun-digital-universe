@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
@@ -7,6 +7,7 @@ import {
   OVERVIEW_CAMERA,
   SKILLS_ORBIT,
   type IslandId,
+  type TimeOfDay,
 } from '../data/portfolioData';
 import {
   createCliffRockTexture,
@@ -28,7 +29,110 @@ interface AetherWorldCanvasProps {
   reducedMotion: boolean;
   onSceneReady: () => void;
   onHoverIsland: (id: IslandId | null) => void;
+  timeOfDay: TimeOfDay;
+  selectedSkillIdx: number | null;
+  onSelectSkill: (idx: number | null) => void;
+  tourActive: boolean;
+  onTourStopChange?: (id: IslandId) => void;
+  compassNeedleRef?: RefObject<HTMLDivElement | null>;
 }
+
+const SKY_PRESETS: Record<
+  TimeOfDay,
+  {
+    bg: string;
+    fog: string;
+    fogDensity: number;
+    top: string;
+    mid: string;
+    rose: string;
+    horizon: string;
+    sunDir: [number, number, number];
+    hemiSky: string;
+    hemiGround: string;
+    hemiIntensity: number;
+    sunColor: string;
+    sunIntensity: number;
+    fillColor: string;
+    fillIntensity: number;
+    rayOpacity: number;
+    glowColor: string;
+    nightMix: number;
+    starOpacity: number;
+    fireflyOpacity: number;
+    oceanTint: string;
+  }
+> = {
+  day: {
+    bg: '#73B1E8',
+    fog: '#F6DADC',
+    fogDensity: 0.0042,
+    top: '#2E67B8',
+    mid: '#6DB6ED',
+    rose: '#F9BAC7',
+    horizon: '#FFEAC6',
+    sunDir: [-0.78, 0.14, -0.61],
+    hemiSky: '#D8EEFF',
+    hemiGround: '#F3B4BC',
+    hemiIntensity: 1.1,
+    sunColor: '#FFF3D1',
+    sunIntensity: 1.45,
+    fillColor: '#8FC6F7',
+    fillIntensity: 0.55,
+    rayOpacity: 0.12,
+    glowColor: '#FFE98E',
+    nightMix: 0,
+    starOpacity: 0,
+    fireflyOpacity: 0.08,
+    oceanTint: '#FFFFFF',
+  },
+  sunset: {
+    bg: '#D47B7F',
+    fog: '#F4B696',
+    fogDensity: 0.0052,
+    top: '#2B2158',
+    mid: '#9C4D82',
+    rose: '#ED7875',
+    horizon: '#FFD68A',
+    sunDir: [-0.88, 0.08, -0.46],
+    hemiSky: '#FFB899',
+    hemiGround: '#7C4B73',
+    hemiIntensity: 0.92,
+    sunColor: '#FFC985',
+    sunIntensity: 1.65,
+    fillColor: '#8B79C7',
+    fillIntensity: 0.58,
+    rayOpacity: 0.24,
+    glowColor: '#FFE27A',
+    nightMix: 0.28,
+    starOpacity: 0.25,
+    fireflyOpacity: 0.65,
+    oceanTint: '#FFD2B8',
+  },
+  night: {
+    bg: '#0E1938',
+    fog: '#19244A',
+    fogDensity: 0.0048,
+    top: '#060B1E',
+    mid: '#142452',
+    rose: '#2D3066',
+    horizon: '#4B4478',
+    sunDir: [0.65, 0.42, -0.63],
+    hemiSky: '#6C8CE6',
+    hemiGround: '#241B40',
+    hemiIntensity: 0.72,
+    sunColor: '#B8CEFF',
+    sunIntensity: 0.95,
+    fillColor: '#485BA8',
+    fillIntensity: 0.42,
+    rayOpacity: 0.04,
+    glowColor: '#FFF3B0',
+    nightMix: 1,
+    starOpacity: 0.95,
+    fireflyOpacity: 0.95,
+    oceanTint: '#4A6FA8',
+  },
+};
 
 interface CameraAnim {
   endPos: THREE.Vector3;
@@ -121,6 +225,12 @@ export function AetherWorldCanvas({
   reducedMotion,
   onSceneReady,
   onHoverIsland,
+  timeOfDay,
+  selectedSkillIdx,
+  onSelectSkill,
+  tourActive,
+  onTourStopChange,
+  compassNeedleRef,
 }: AetherWorldCanvasProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const labelLayerRef = useRef<HTMLDivElement | null>(null);
@@ -130,13 +240,28 @@ export function AetherWorldCanvas({
     onSelectIsland,
     onSceneReady,
     onHoverIsland,
+    onSelectSkill,
+    onTourStopChange,
+    compassNeedleRef,
   });
-  callbacksRef.current = { onSelectIsland, onSceneReady, onHoverIsland };
+  callbacksRef.current = {
+    onSelectIsland,
+    onSceneReady,
+    onHoverIsland,
+    onSelectSkill,
+    onTourStopChange,
+    compassNeedleRef,
+  };
 
   const stateRef = useRef<{
     entered: boolean;
     activeIslandId: IslandId | null;
     reducedMotion: boolean;
+    timeOfDay: TimeOfDay;
+    selectedSkillIdx: number | null;
+    tourActive: boolean;
+    tourIndex: number;
+    tourTimer: number;
     camera: THREE.PerspectiveCamera | null;
     controls: OrbitControls | null;
     cameraAnim: CameraAnim | null;
@@ -146,6 +271,11 @@ export function AetherWorldCanvas({
     entered,
     activeIslandId,
     reducedMotion,
+    timeOfDay,
+    selectedSkillIdx,
+    tourActive,
+    tourIndex: 0,
+    tourTimer: 0,
     camera: null,
     controls: null,
     cameraAnim: null,
@@ -156,6 +286,19 @@ export function AetherWorldCanvas({
   stateRef.current.entered = entered;
   stateRef.current.activeIslandId = activeIslandId;
   stateRef.current.reducedMotion = reducedMotion;
+  stateRef.current.timeOfDay = timeOfDay;
+  stateRef.current.selectedSkillIdx = selectedSkillIdx;
+  if (stateRef.current.tourActive !== tourActive) {
+    stateRef.current.tourActive = tourActive;
+    stateRef.current.tourTimer = 0;
+    if (tourActive) {
+      const idx = activeIslandId
+        ? Math.max(0, ISLANDS.findIndex((i) => i.id === activeIslandId))
+        : 0;
+      stateRef.current.tourIndex = idx;
+      callbacksRef.current.onTourStopChange?.(ISLANDS[idx].id);
+    }
+  }
 
   // Trigger smooth camera flight when activeIslandId or entered changes
   useEffect(() => {
@@ -304,21 +447,24 @@ export function AetherWorldCanvas({
       stateRef.current.controls = controls;
 
       // -----------------------------------------------------------------------
-      // MAKOTO SHINKAI ANIME SKY DOME SHADER
+      // MAKOTO SHINKAI ANIME SKY DOME SHADER (Day / Sunset / Starry Night)
       // -----------------------------------------------------------------------
+      const initialPreset = SKY_PRESETS[stateRef.current.timeOfDay];
       const skyGeo = trackGeo(new THREE.SphereGeometry(190, 36, 24));
       const skyMat = trackMat(
         new THREE.ShaderMaterial({
           side: THREE.BackSide,
           depthWrite: false,
           uniforms: {
-            uTop: { value: new THREE.Color('#2E67B8') },
-            uMid: { value: new THREE.Color('#6DB6ED') },
-            uRose: { value: new THREE.Color('#F9BAC7') },
-            uHorizon: { value: new THREE.Color('#FFEAC6') },
+            uTop: { value: new THREE.Color(initialPreset.top) },
+            uMid: { value: new THREE.Color(initialPreset.mid) },
+            uRose: { value: new THREE.Color(initialPreset.rose) },
+            uHorizon: { value: new THREE.Color(initialPreset.horizon) },
             uSunDir: {
-              value: new THREE.Vector3(-0.78, 0.14, -0.61).normalize(),
+              value: new THREE.Vector3(...initialPreset.sunDir).normalize(),
             },
+            uNightMix: { value: initialPreset.nightMix },
+            uTime: { value: 0 },
           },
           vertexShader: `
             varying vec3 vWorldPos;
@@ -334,6 +480,8 @@ export function AetherWorldCanvas({
             uniform vec3 uRose;
             uniform vec3 uHorizon;
             uniform vec3 uSunDir;
+            uniform float uNightMix;
+            uniform float uTime;
             varying vec3 vWorldPos;
 
             float hash21(vec2 p) {
@@ -365,18 +513,74 @@ export function AetherWorldCanvas({
               float n2 = noise2D(skyUv * 3.1 + 4.2);
               float cloudShape = smoothstep(0.55, 0.72, n1 * 0.65 + n2 * 0.35);
               float cloudBand = smoothstep(0.05, 0.18, h) * (1.0 - smoothstep(0.48, 0.8, h));
-              vec3 cloudCol = mix(vec3(1.0, 0.89, 0.90), vec3(1.0, 0.98, 0.95), smoothstep(0.15, 0.45, h));
-              col = mix(col, cloudCol, cloudShape * cloudBand * 0.72);
+              vec3 dayCloud = mix(vec3(1.0, 0.89, 0.90), vec3(1.0, 0.98, 0.95), smoothstep(0.15, 0.45, h));
+              vec3 nightCloud = mix(vec3(0.20, 0.24, 0.44), vec3(0.35, 0.40, 0.62), smoothstep(0.15, 0.45, h));
+              vec3 cloudCol = mix(dayCloud, nightCloud, uNightMix);
+              col = mix(col, cloudCol, cloudShape * cloudBand * mix(0.72, 0.32, uNightMix));
 
               float sunAmt = max(dot(dir, uSunDir), 0.0);
-              col += vec3(1.0, 0.85, 0.48) * pow(sunAmt, 6.0) * 0.48;
-              col = mix(col, vec3(1.0, 0.98, 0.88), smoothstep(0.994, 0.9985, sunAmt));
+              vec3 glowTint = mix(vec3(1.0, 0.85, 0.48), vec3(0.68, 0.82, 1.0), uNightMix);
+              col += glowTint * pow(sunAmt, mix(6.0, 12.0, uNightMix)) * mix(0.48, 0.35, uNightMix);
+              col = mix(col, mix(vec3(1.0, 0.98, 0.88), vec3(0.92, 0.96, 1.0), uNightMix), smoothstep(0.994, 0.9985, sunAmt));
+
+              if (uNightMix > 0.05 && h > 0.06) {
+                vec2 starCell = floor(skyUv * 18.0);
+                float sr = hash21(starCell);
+                if (sr > 0.972) {
+                  float tw = 0.6 + 0.4 * sin(uTime * 2.5 + sr * 120.0);
+                  col += vec3(0.92, 0.95, 1.0) * tw * uNightMix * smoothstep(0.06, 0.25, h) * 0.85;
+                }
+              }
+
               gl_FragColor = vec4(col, 1.0);
             }
           `,
         })
       );
       scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      // 3D Starfield for Sunset & Starry Night
+      const sparkleTex = trackTex(createSparkleTexture());
+      const starCount = 420;
+      const starGeo = trackGeo(new THREE.BufferGeometry());
+      const starPos = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const theta = seededNoise(i * 7.3) * Math.PI * 2;
+        const phi = seededNoise(i * 13.1) * Math.PI * 0.46;
+        const rad = 148 + seededNoise(i * 3.9) * 18;
+        starPos[i * 3] = Math.sin(phi) * Math.cos(theta) * rad;
+        starPos[i * 3 + 1] = Math.cos(phi) * rad + 6;
+        starPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * rad;
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      const starMat = trackMat(
+        new THREE.PointsMaterial({
+          map: sparkleTex,
+          color: '#E6F0FF',
+          size: 1.45,
+          transparent: true,
+          opacity: initialPreset.starOpacity,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      const starField = new THREE.Points(starGeo, starMat);
+      scene.add(starField);
+
+      // Luminous Celestial Moon (fades in for night)
+      const moonMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          color: '#F4F8FF',
+          transparent: true,
+          opacity: initialPreset.nightMix,
+        })
+      );
+      const moonMesh = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(5.2, 24, 18)),
+        moonMat
+      );
+      moonMesh.position.set(82, 56, -80);
+      scene.add(moonMesh);
 
       // Diagonal anime golden sunbeams
       const rayMat = trackMat(
@@ -444,7 +648,6 @@ export function AetherWorldCanvas({
       );
       const waterfallTex = trackTex(createWaterfallTexture(maxAnisotropy));
       const oceanTex = trackTex(createOceanTexture(maxAnisotropy));
-      const sparkleTex = trackTex(createSparkleTexture());
       const petalTex = trackTex(createPetalTexture());
 
       const matInkOutline = trackMat(
@@ -1358,7 +1561,7 @@ export function AetherWorldCanvas({
         );
         const crystal = new THREE.Mesh(skillCrystalGeo, jewelMat);
         crystal.castShadow = true;
-        crystal.userData = { islandId: 'garden' };
+        crystal.userData = { islandId: 'garden', skillIndex: i };
         addOutline(crystal, 1.06);
         const ring = new THREE.Mesh(skillRingGeo, matGold);
         ring.rotation.x = Math.PI / 3;
@@ -1984,6 +2187,31 @@ export function AetherWorldCanvas({
       const petals = new THREE.Points(petalGeo, petalMat);
       scene.add(petals);
 
+      // Warm twilight/night fireflies drifting around the sanctuary
+      const fireflyCount = 90;
+      const fireflyGeo = trackGeo(new THREE.BufferGeometry());
+      const fireflyPos = new Float32Array(fireflyCount * 3);
+      for (let i = 0; i < fireflyCount; i++) {
+        fireflyPos[i * 3] = (seededNoise(i * 9.1) - 0.5) * 44;
+        fireflyPos[i * 3 + 1] = -1 + seededNoise(i * 10.7) * 11;
+        fireflyPos[i * 3 + 2] = (seededNoise(i * 11.9) - 0.5) * 40;
+      }
+      fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPos, 3));
+      const fireflyMat = trackMat(
+        new THREE.PointsMaterial({
+          map: sparkleTex,
+          color: '#FFE58A',
+          size: 0.95,
+          transparent: true,
+          opacity: initialPreset.fireflyOpacity,
+          alphaTest: 0.04,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+      scene.add(fireflies);
+
       const birds: Array<{
         group: THREE.Group;
         leftWing: THREE.Mesh;
@@ -2030,17 +2258,23 @@ export function AetherWorldCanvas({
       let downPos = { x: 0, y: 0 };
       let lastHoverCheck = 0;
 
-      const getPointerIntersection = (
+      const getPointerHit = (
         clientX: number,
         clientY: number
-      ): IslandId | null => {
+      ): { islandId: IslandId; skillIndex?: number } | null => {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
         const hits = raycaster.intersectObjects(clickableMeshes, false);
         if (hits.length > 0 && hits[0].object.userData?.islandId) {
-          return hits[0].object.userData.islandId as IslandId;
+          return {
+            islandId: hits[0].object.userData.islandId as IslandId,
+            skillIndex:
+              typeof hits[0].object.userData.skillIndex === 'number'
+                ? (hits[0].object.userData.skillIndex as number)
+                : undefined,
+          };
         }
         return null;
       };
@@ -2055,7 +2289,8 @@ export function AetherWorldCanvas({
         if (now - lastHoverCheck < 40) return;
         lastHoverCheck = now;
 
-        const hitId = getPointerIntersection(ev.clientX, ev.clientY);
+        const hit = getPointerHit(ev.clientX, ev.clientY);
+        const hitId = hit ? hit.islandId : null;
         renderer.domElement.style.cursor = hitId ? 'pointer' : 'grab';
         if (stateRef.current.hoveredId !== hitId) {
           stateRef.current.hoveredId = hitId;
@@ -2068,9 +2303,14 @@ export function AetherWorldCanvas({
         const dx = ev.clientX - downPos.x;
         const dy = ev.clientY - downPos.y;
         if (Math.hypot(dx, dy) < 6) {
-          const hitId = getPointerIntersection(ev.clientX, ev.clientY);
-          if (hitId) {
-            callbacksRef.current.onSelectIsland(hitId);
+          const hit = getPointerHit(ev.clientX, ev.clientY);
+          if (hit) {
+            if (typeof hit.skillIndex === 'number') {
+              callbacksRef.current.onSelectIsland('garden');
+              callbacksRef.current.onSelectSkill(hit.skillIndex);
+            } else {
+              callbacksRef.current.onSelectIsland(hit.islandId);
+            }
           }
         }
       };
@@ -2107,6 +2347,10 @@ export function AetherWorldCanvas({
       callbacksRef.current.onSceneReady();
 
       const clock = new THREE.Clock();
+      const targetColor = new THREE.Color();
+      const targetSunDir = new THREE.Vector3();
+      const tourPos = new THREE.Vector3();
+      const tourLook = new THREE.Vector3();
 
       const animate = () => {
         if (disposed) return;
@@ -2114,26 +2358,101 @@ export function AetherWorldCanvas({
         const dt = Math.min(clock.getDelta(), 0.05);
         const elapsed = clock.getElapsedTime();
         const rm = stateRef.current.reducedMotion;
+        const skyLerp = rm ? 1 : 1 - Math.exp(-2.4 * dt);
+        const preset = SKY_PRESETS[stateRef.current.timeOfDay];
 
         portalShaderMat.uniforms.uTime.value = elapsed;
+        skyMat.uniforms.uTime.value = elapsed;
 
-        const anim = stateRef.current.cameraAnim;
-        if (anim && anim.active) {
-          const alpha = 1 - Math.exp(-3.4 * dt);
-          camera.position.lerp(anim.endPos, alpha);
-          controls.target.lerp(anim.endLook, alpha);
-          if (
-            camera.position.distanceTo(anim.endPos) < 0.06 &&
-            controls.target.distanceTo(anim.endLook) < 0.06
-          ) {
-            camera.position.copy(anim.endPos);
-            controls.target.copy(anim.endLook);
-            anim.active = false;
+        // Smooth Day / Sunset / Starry Night sky & lighting transition
+        targetColor.set(preset.top);
+        skyMat.uniforms.uTop.value.lerp(targetColor, skyLerp);
+        targetColor.set(preset.mid);
+        skyMat.uniforms.uMid.value.lerp(targetColor, skyLerp);
+        targetColor.set(preset.rose);
+        skyMat.uniforms.uRose.value.lerp(targetColor, skyLerp);
+        targetColor.set(preset.horizon);
+        skyMat.uniforms.uHorizon.value.lerp(targetColor, skyLerp);
+        targetSunDir.set(...preset.sunDir).normalize();
+        skyMat.uniforms.uSunDir.value.lerp(targetSunDir, skyLerp);
+        skyMat.uniforms.uNightMix.value +=
+          (preset.nightMix - skyMat.uniforms.uNightMix.value) * skyLerp;
+
+        targetColor.set(preset.bg);
+        if (scene.background instanceof THREE.Color) {
+          scene.background.lerp(targetColor, skyLerp);
+        }
+        if (scene.fog instanceof THREE.FogExp2) {
+          targetColor.set(preset.fog);
+          scene.fog.color.lerp(targetColor, skyLerp);
+          scene.fog.density += (preset.fogDensity - scene.fog.density) * skyLerp;
+        }
+        targetColor.set(preset.hemiSky);
+        hemiLight.color.lerp(targetColor, skyLerp);
+        targetColor.set(preset.hemiGround);
+        hemiLight.groundColor.lerp(targetColor, skyLerp);
+        hemiLight.intensity += (preset.hemiIntensity - hemiLight.intensity) * skyLerp;
+        targetColor.set(preset.sunColor);
+        sunLight.color.lerp(targetColor, skyLerp);
+        sunLight.intensity += (preset.sunIntensity - sunLight.intensity) * skyLerp;
+        targetColor.set(preset.fillColor);
+        fillLight.color.lerp(targetColor, skyLerp);
+        fillLight.intensity += (preset.fillIntensity - fillLight.intensity) * skyLerp;
+        rayMat.opacity += (preset.rayOpacity - rayMat.opacity) * skyLerp;
+        targetColor.set(preset.glowColor);
+        matGlow.color.lerp(targetColor, skyLerp);
+        targetColor.set(preset.oceanTint);
+        oceanMat.color.lerp(targetColor, skyLerp);
+        starMat.opacity += (preset.starOpacity - starMat.opacity) * skyLerp;
+        moonMat.opacity += (preset.nightMix - moonMat.opacity) * skyLerp;
+        fireflyMat.opacity += (preset.fireflyOpacity - fireflyMat.opacity) * skyLerp;
+
+        // Cinematic Auto-Tour mode
+        if (stateRef.current.tourActive) {
+          stateRef.current.tourTimer += dt;
+          if (stateRef.current.tourTimer >= 7.0) {
+            stateRef.current.tourTimer = 0;
+            stateRef.current.tourIndex =
+              (stateRef.current.tourIndex + 1) % ISLANDS.length;
+            callbacksRef.current.onTourStopChange?.(
+              ISLANDS[stateRef.current.tourIndex].id
+            );
           }
-        } else if (!stateRef.current.entered && !rm) {
-          camera.position.x = Math.sin(elapsed * 0.14) * 3.5;
-          camera.position.z =
-            INTRO_CAMERA.pos[2] + Math.cos(elapsed * 0.14) * 1.8;
+          const stop = ISLANDS[stateRef.current.tourIndex];
+          const baseDx = stop.cameraPos[0] - stop.cameraTarget[0];
+          const baseDz = stop.cameraPos[2] - stop.cameraTarget[2];
+          const orbitRad = Math.hypot(baseDx, baseDz);
+          const driftAngle =
+            Math.atan2(baseDx, baseDz) +
+            Math.sin(stateRef.current.tourTimer * 0.45) * 0.55;
+          tourPos.set(
+            stop.cameraTarget[0] + Math.sin(driftAngle) * orbitRad * 0.96,
+            stop.cameraPos[1] + Math.cos(elapsed * 0.5) * 0.45,
+            stop.cameraTarget[2] + Math.cos(driftAngle) * orbitRad * 0.96
+          );
+          tourLook.set(...stop.cameraTarget);
+          const tourAlpha = rm ? 1 : 1 - Math.exp(-1.9 * dt);
+          camera.position.lerp(tourPos, tourAlpha);
+          controls.target.lerp(tourLook, tourAlpha);
+        } else {
+          const anim = stateRef.current.cameraAnim;
+          if (anim && anim.active) {
+            const alpha = 1 - Math.exp(-3.4 * dt);
+            camera.position.lerp(anim.endPos, alpha);
+            controls.target.lerp(anim.endLook, alpha);
+            if (
+              camera.position.distanceTo(anim.endPos) < 0.06 &&
+              controls.target.distanceTo(anim.endLook) < 0.06
+            ) {
+              camera.position.copy(anim.endPos);
+              controls.target.copy(anim.endLook);
+              anim.active = false;
+            }
+          } else if (!stateRef.current.entered && !rm) {
+            camera.position.x = Math.sin(elapsed * 0.14) * 3.5;
+            camera.position.z =
+              INTRO_CAMERA.pos[2] + Math.cos(elapsed * 0.14) * 1.8;
+          }
         }
 
         if (!rm) {
@@ -2145,14 +2464,27 @@ export function AetherWorldCanvas({
             }
           });
 
-          floatingOrbs.forEach((orb) => {
+          floatingOrbs.forEach((orb, oIdx) => {
             orb.mesh.rotation.y += dt * 0.85;
             orb.mesh.position.y =
               orb.baseY + Math.sin(elapsed * orb.speed + orb.phase) * 0.18;
             if (orb.orbitRadius && orb.orbitAngle !== undefined) {
-              orb.orbitAngle += dt * 0.22;
+              const skillIdx = Math.round(orb.phase / 0.8);
+              const isSelected =
+                stateRef.current.activeIslandId === 'garden' &&
+                stateRef.current.selectedSkillIdx === skillIdx;
+              const targetScale = isSelected
+                ? 1.42 + Math.sin(elapsed * 4.5) * 0.08
+                : 1.0;
+              orb.mesh.scale.lerp(
+                _projVec.set(targetScale, targetScale, targetScale),
+                0.15
+              );
+              orb.orbitAngle += dt * (isSelected ? 0.05 : 0.22);
               orb.mesh.position.x = Math.cos(orb.orbitAngle) * orb.orbitRadius;
               orb.mesh.position.z = Math.sin(orb.orbitAngle) * orb.orbitRadius;
+            } else if (oIdx === -1) {
+              orb.mesh.scale.setScalar(1);
             }
           });
 
@@ -2189,6 +2521,18 @@ export function AetherWorldCanvas({
 
           particles.rotation.y = elapsed * 0.022;
           petals.rotation.y = -elapsed * 0.032;
+          fireflies.rotation.y = elapsed * 0.016;
+          starField.rotation.y = elapsed * 0.004;
+        }
+
+        // Direct DOM compass needle update (zero React re-renders)
+        const needle = callbacksRef.current.compassNeedleRef?.current;
+        if (needle) {
+          const azim = Math.atan2(
+            camera.position.x - controls.target.x,
+            camera.position.z - controls.target.z
+          );
+          needle.style.transform = `rotate(${((azim * 180) / Math.PI).toFixed(1)}deg)`;
         }
 
         // Selection ring
@@ -2218,10 +2562,13 @@ export function AetherWorldCanvas({
           const cw = container.clientWidth || window.innerWidth;
           const ch = container.clientHeight || window.innerHeight;
           const showIslands =
-            stateRef.current.entered && !stateRef.current.activeIslandId;
+            stateRef.current.entered &&
+            !stateRef.current.activeIslandId &&
+            !stateRef.current.tourActive;
           const showSkills =
             stateRef.current.entered &&
-            stateRef.current.activeIslandId === 'garden';
+            stateRef.current.activeIslandId === 'garden' &&
+            !stateRef.current.tourActive;
 
           ISLANDS.forEach((isl) => {
             const el = labelLayer.querySelector<HTMLElement>(
@@ -2262,6 +2609,7 @@ export function AetherWorldCanvas({
             if (!el) return;
             if (!showSkills) {
               el.style.opacity = '0';
+              el.style.pointerEvents = 'none';
               return;
             }
             const orb = floatingOrbs.find(
@@ -2273,6 +2621,7 @@ export function AetherWorldCanvas({
             _projVec.project(camera);
             if (_projVec.z > 1) {
               el.style.opacity = '0';
+              el.style.pointerEvents = 'none';
             } else {
               const sx = (_projVec.x * 0.5 + 0.5) * cw;
               const sy = (-_projVec.y * 0.5 + 0.5) * ch;
@@ -2280,6 +2629,7 @@ export function AetherWorldCanvas({
                 1
               )}px, 0) translate(-50%, -50%)`;
               el.style.opacity = '1';
+              el.style.pointerEvents = 'auto';
             }
           });
         }
@@ -2379,18 +2729,31 @@ export function AetherWorldCanvas({
             </span>
           </button>
         ))}
-        {SKILLS_ORBIT.map((sk, idx) => (
-          <div
-            key={sk.name}
-            data-skill-beacon={idx}
-            style={{ opacity: 0, transition: 'opacity 250ms ease' }}
-            className="hidden sm:inline-flex absolute top-0 left-0 aether-hud-surface items-center px-2.5 py-1 rounded-full border border-sage-green text-on-secondary-container pointer-events-none"
-          >
-            <span className="font-label text-xs font-bold whitespace-nowrap">
-              {sk.name}
-            </span>
-          </div>
-        ))}
+        {SKILLS_ORBIT.map((sk, idx) => {
+          const isSelected = selectedSkillIdx === idx;
+          return (
+            <button
+              key={sk.name}
+              type="button"
+              data-skill-beacon={idx}
+              onClick={() => onSelectSkill(isSelected ? null : idx)}
+              style={{
+                opacity: 0,
+                pointerEvents: 'none',
+                transition: 'opacity 250ms ease, background-color 180ms ease',
+              }}
+              className={`hidden sm:inline-flex absolute top-0 left-0 items-center gap-1 px-2.5 py-1 rounded-full border cursor-pointer shadow-sm ${
+                isSelected
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'aether-hud-surface border-sage-green text-on-secondary-container hover:border-primary hover:bg-primary-container'
+              }`}
+            >
+              <span className="font-label text-xs font-bold whitespace-nowrap">
+                {sk.name}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </>
   );

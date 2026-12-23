@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from 'react';
+import { SOCIAL_LINKS } from '../data/portfolioData';
 import { PortalCanvas } from '../components/PortalCanvas';
 
 interface ContactPortalViewProps {
   onBack: () => void;
   initialSubject?: string;
+  onNotify?: (msg: string) => void;
 }
 
 export function ContactPortalView({
   onBack,
   initialSubject = '',
+  onNotify,
 }: ContactPortalViewProps) {
   const topics = [
     'Cloud & DevOps',
@@ -24,14 +27,31 @@ export function ContactPortalView({
   );
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const handleSubmit = (ev: FormEvent) => {
     ev.preventDefault();
     setSubmitted(true);
+    onNotify?.('Inquiry prepared — open in email client or copy text');
   };
 
+  const handleCopy = async (text: string, key: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      onNotify?.(`Copied ${label}`);
+      window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 1800);
+    } catch {
+      onNotify?.(`Could not copy ${label}`);
+    }
+  };
+
+  const formattedInquiry = `Topic: ${selectedTopic}\nSubject: ${
+    subject || 'Portfolio Inquiry'
+  }\nFrom: ${name} (${email})\n\n${message}`;
+
   const mailtoHref =
-    'mailto:arjunarkmma@gmail.com?subject=' +
+    `mailto:${SOCIAL_LINKS.email}?subject=` +
     encodeURIComponent(`[${selectedTopic}] ${subject || 'Portfolio Inquiry'}`) +
     '&body=' +
     encodeURIComponent(`From: ${name} (${email})\n\n${message}`);
@@ -66,7 +86,7 @@ export function ContactPortalView({
           </div>
 
           <span className="font-label text-xs font-medium text-on-secondary-container">
-            Bangalore, India
+            {SOCIAL_LINKS.location}
           </span>
         </div>
       </header>
@@ -86,52 +106,99 @@ export function ContactPortalView({
                 Let’s Work Together
               </h2>
               <p className="font-body text-sm text-on-surface-variant text-pretty">
-                Have a cloud architecture, DevOps automation, or web development
-                idea in mind? Reach out through the portal or connect directly
-                below.
+                Have a cloud architecture, DevOps automation, AI tool, or web
+                development idea in mind? Connect directly below.
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5">
-              <a
-                href="mailto:arjunarkmma@gmail.com"
-                className="p-4 rounded-xl bg-surface-container-low/90 border border-champagne-gold/35 hover:border-primary transition-colors flex items-center gap-3"
-              >
-                <span className="material-symbols-outlined text-primary" aria-hidden="true">
-                  mail
-                </span>
-                <div className="flex flex-col">
-                  <span className="font-label text-xs text-on-surface-variant">
-                    Email
+            <div className="flex flex-col gap-2">
+              <div className="p-3.5 rounded-xl bg-surface-container-low/90 border border-champagne-gold/35 flex items-center justify-between gap-2">
+                <a
+                  href={`mailto:${SOCIAL_LINKS.email}`}
+                  className="flex items-center gap-3 min-w-0 hover:text-primary"
+                >
+                  <span className="material-symbols-outlined text-primary shrink-0" aria-hidden="true">
+                    mail
                   </span>
-                  <span className="font-body text-sm font-bold text-on-surface">
-                    arjunarkmma@gmail.com
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-label text-xs text-on-surface-variant">
+                      Email
+                    </span>
+                    <span className="font-body text-sm font-bold text-on-surface truncate">
+                      {SOCIAL_LINKS.email}
+                    </span>
+                  </div>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(SOCIAL_LINKS.email, 'email', 'email address')}
+                  aria-label="Copy email address"
+                  className="w-8 h-8 rounded-full hover:bg-primary-container inline-flex items-center justify-center shrink-0 cursor-pointer text-primary"
+                >
+                  <span className="material-symbols-outlined text-base">
+                    {copiedKey === 'email' ? 'check' : 'content_copy'}
                   </span>
-                </div>
-              </a>
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-container-low/90 border border-outline-variant/60 flex items-center justify-between gap-2">
+                <a
+                  href={SOCIAL_LINKS.phoneHref}
+                  className="flex items-center gap-3 min-w-0 hover:text-primary"
+                >
+                  <span className="material-symbols-outlined text-primary shrink-0" aria-hidden="true">
+                    call
+                  </span>
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-label text-xs text-on-surface-variant">
+                      Phone
+                    </span>
+                    <span className="font-body text-sm font-bold text-on-surface tabular-nums">
+                      {SOCIAL_LINKS.phone}
+                    </span>
+                  </div>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(SOCIAL_LINKS.phone, 'phone', 'phone number')}
+                  aria-label="Copy phone number"
+                  className="w-8 h-8 rounded-full hover:bg-primary-container inline-flex items-center justify-center shrink-0 cursor-pointer text-primary"
+                >
+                  <span className="material-symbols-outlined text-base">
+                    {copiedKey === 'phone' ? 'check' : 'content_copy'}
+                  </span>
+                </button>
+              </div>
 
               <a
-                href="tel:+919035299301"
-                className="p-4 rounded-xl bg-surface-container-low/90 border border-outline-variant/60 hover:border-primary transition-colors flex items-center gap-3"
-              >
-                <span className="material-symbols-outlined text-primary" aria-hidden="true">
-                  call
-                </span>
-                <div className="flex flex-col">
-                  <span className="font-label text-xs text-on-surface-variant">
-                    Phone
-                  </span>
-                  <span className="font-body text-sm font-bold text-on-surface tabular-nums">
-                    +91 9035299301
-                  </span>
-                </div>
-              </a>
-
-              <a
-                href="https://www.linkedin.com/in/arjun-jayraj-cloud"
+                href={SOCIAL_LINKS.github}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-4 rounded-xl bg-surface-container-low/90 border border-outline-variant/60 hover:border-primary transition-colors flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-surface-container-low/90 border border-outline-variant/60 hover:border-primary transition-colors flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    code
+                  </span>
+                  <div className="flex flex-col">
+                    <span className="font-label text-xs text-on-surface-variant">
+                      GitHub
+                    </span>
+                    <span className="font-body text-sm font-bold text-on-surface">
+                      github.com/Arjunjayraj
+                    </span>
+                  </div>
+                </div>
+                <span className="material-symbols-outlined text-primary text-base" aria-hidden="true">
+                  open_in_new
+                </span>
+              </a>
+
+              <a
+                href={SOCIAL_LINKS.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3.5 rounded-xl bg-surface-container-low/90 border border-outline-variant/60 hover:border-primary transition-colors flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3">
                   <span className="material-symbols-outlined text-primary" aria-hidden="true">
@@ -143,6 +210,30 @@ export function ContactPortalView({
                     </span>
                     <span className="font-body text-sm font-bold text-on-surface">
                       arjun-jayraj-cloud
+                    </span>
+                  </div>
+                </div>
+                <span className="material-symbols-outlined text-primary text-base" aria-hidden="true">
+                  open_in_new
+                </span>
+              </a>
+
+              <a
+                href={SOCIAL_LINKS.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3.5 rounded-xl bg-surface-container-low/90 border border-outline-variant/60 hover:border-primary transition-colors flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    photo_camera
+                  </span>
+                  <div className="flex flex-col">
+                    <span className="font-label text-xs text-on-surface-variant">
+                      Instagram
+                    </span>
+                    <span className="font-body text-sm font-bold text-on-surface">
+                      @arjun_jayraj67
                     </span>
                   </div>
                 </div>
@@ -167,19 +258,21 @@ export function ContactPortalView({
                 </span>
               </div>
               <h2 className="font-headline text-[28px] font-semibold text-on-surface">
-                Message Sent Across the Sky
+                Inquiry Ready to Launch
               </h2>
               <p className="font-body text-base text-on-surface-variant text-pretty">
-                Thank you, {name || 'friend'}. Your {selectedTopic} inquiry is
-                ready. You can also launch it in your email client or send
-                another note.
+                Thank you, {name || 'friend'}. Because Aether is a static
+                portfolio, click below to open this pre-filled note in your
+                email app or copy it to your clipboard.
               </p>
               <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/60 flex flex-col gap-1">
                 <span className="font-label text-xs font-bold text-primary">
                   {selectedTopic}
                   {subject ? ` — ${subject}` : ''}
                 </span>
-                <p className="font-body text-sm text-on-surface">{message}</p>
+                <p className="font-body text-sm text-on-surface whitespace-pre-wrap">
+                  {message}
+                </p>
               </div>
               <div className="flex flex-wrap gap-3 pt-2">
                 <a
@@ -191,6 +284,16 @@ export function ContactPortalView({
                   </span>
                   <span>Open in Email Client</span>
                 </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(formattedInquiry, 'inquiry', 'inquiry text')}
+                  className="px-6 py-2.5 rounded-full bg-surface-container-low border border-champagne-gold/55 text-on-surface font-label text-sm font-bold hover:bg-primary-container transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-base text-primary" aria-hidden="true">
+                    {copiedKey === 'inquiry' ? 'check' : 'content_copy'}
+                  </span>
+                  <span>{copiedKey === 'inquiry' ? 'Copied' : 'Copy Inquiry Text'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -306,7 +409,7 @@ export function ContactPortalView({
                 <span className="material-symbols-outlined text-base" aria-hidden="true">
                   send
                 </span>
-                <span>Send Message</span>
+                <span>Prepare & Send Message</span>
               </button>
             </form>
           )}
