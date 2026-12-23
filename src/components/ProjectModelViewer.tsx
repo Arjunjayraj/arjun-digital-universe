@@ -61,7 +61,7 @@ export function ProjectModelViewer({
       const h = el.clientHeight || 224;
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color('#EEF3F7');
+      scene.background = new THREE.Color('#EAE6DF');
 
       camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 50);
       camera.position.copy(DEFAULT_CAM_POS);
@@ -73,7 +73,9 @@ export function ProjectModelViewer({
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.1;
+      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.setSize(w, h);
       renderer.setPixelRatio(
         isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
@@ -90,55 +92,75 @@ export function ProjectModelViewer({
       controls.minDistance = 2.4;
       controls.maxDistance = 6.8;
 
-      const hemi = new THREE.HemisphereLight('#F8F5EF', '#DCD2E8', 1.25);
+      const hemi = new THREE.HemisphereLight('#FBF8F3', '#C9BFB4', 1.1);
       scene.add(hemi);
-      const key = new THREE.DirectionalLight('#FFF5E4', 1.4);
-      key.position.set(4, 6, 4);
+      const key = new THREE.DirectionalLight('#FFF4E0', 2.15);
+      key.position.set(4, 6.5, 4.5);
+      key.castShadow = !isSoftwareGl;
+      key.shadow.mapSize.width = 1024;
+      key.shadow.mapSize.height = 1024;
       scene.add(key);
-      const rim = new THREE.DirectionalLight('#DCE8F0', 0.65);
-      rim.position.set(-4, 3, -4);
+      const rim = new THREE.DirectionalLight('#BFD6EB', 0.95);
+      rim.position.set(-4.5, 3, -4);
       scene.add(rim);
+
+      // Soft studio floor disc catching grounded contact shadow
+      const floorGeo = trackGeo(new THREE.CircleGeometry(3.2, 48));
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: '#E6E0D6',
+        roughness: 0.92,
+        metalness: 0.02,
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -1.25;
+      floor.receiveShadow = true;
+      scene.add(floor);
 
       const mainGroup = new THREE.Group();
       const matGold = new THREE.MeshStandardMaterial({
-        color: '#B99A65',
-        roughness: 0.24,
-        metalness: 0.85,
+        color: '#CFA968',
+        roughness: 0.22,
+        metalness: 0.9,
+        envMapIntensity: 1.35,
       });
       const matGlass = new THREE.MeshPhysicalMaterial({
-        color: '#DCE8F0',
-        roughness: 0.1,
-        metalness: 0.1,
+        color: '#DDEBF2',
+        roughness: 0.06,
+        metalness: 0.08,
         transparent: true,
-        opacity: 0.64,
+        opacity: 0.56,
         clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.6,
       });
       const matSage = new THREE.MeshStandardMaterial({
-        color: '#73A68A',
-        roughness: 0.48,
-        metalness: 0.15,
+        color: '#5C7C5E',
+        roughness: 0.58,
+        metalness: 0.12,
       });
       const matLav = new THREE.MeshStandardMaterial({
-        color: '#A996C9',
-        roughness: 0.45,
-        metalness: 0.2,
+        color: '#8D84A8',
+        roughness: 0.52,
+        metalness: 0.18,
       });
       const matCobalt = new THREE.MeshStandardMaterial({
-        color: '#3468BF',
-        roughness: 0.35,
-        metalness: 0.35,
+        color: '#3D5D88',
+        roughness: 0.34,
+        metalness: 0.45,
       });
       const matIvory = new THREE.MeshStandardMaterial({
-        color: '#F8F5EF',
-        roughness: 0.55,
-        metalness: 0.06,
-      });
-      const matRock = new THREE.MeshStandardMaterial({
-        color: '#8C6B54',
-        roughness: 0.85,
+        color: '#F2ECE1',
+        roughness: 0.68,
         metalness: 0.04,
       });
+      const matRock = new THREE.MeshStandardMaterial({
+        color: '#736558',
+        roughness: 0.92,
+        metalness: 0.03,
+      });
       disposables.push(
+        floorMat,
         matGold,
         matGlass,
         matSage,
@@ -390,6 +412,12 @@ export function ProjectModelViewer({
         }
       }
 
+      mainGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
       scene.add(mainGroup);
 
       resetRef.current = () => {

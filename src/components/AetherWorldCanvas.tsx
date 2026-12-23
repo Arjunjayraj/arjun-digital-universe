@@ -10,17 +10,23 @@ import {
   type TimeOfDay,
 } from '../data/portfolioData';
 import {
-  createCliffRockTexture,
-  createGrassTexture,
-  createIvoryStoneTexture,
-  createOceanTexture,
+  createBarkPBR,
+  createCliffRockPBR,
+  createLimestonePBR,
+  createMeadowGrassPBR,
   createPetalTexture,
-  createRoofTileTexture,
+  createRealisticWaterfallTexture,
+  createRoofTilePBR,
+  createSoftCloudTexture,
   createSparkleTexture,
-  createToonGradientMap,
-  createWaterfallTexture,
+  createWaterNormalMap,
+  disposePBRSet,
 } from '../three/proceduralTextures';
-import { detectSoftwareGl, scheduleAfterDraw } from '../three/webglUtils';
+import {
+  attachOutdoorSkyEnvironment,
+  detectSoftwareGl,
+  scheduleAfterDraw,
+} from '../three/webglUtils';
 
 interface AetherWorldCanvasProps {
   entered: boolean;
@@ -37,6 +43,24 @@ interface AetherWorldCanvasProps {
   compassNeedleRef?: RefObject<HTMLDivElement | null>;
 }
 
+interface CameraAnim {
+  endPos: THREE.Vector3;
+  endLook: THREE.Vector3;
+  active: boolean;
+}
+
+interface FloatingOrb {
+  mesh: THREE.Object3D;
+  baseY: number;
+  speed: number;
+  phase: number;
+  orbitAngle?: number;
+  orbitRadius?: number;
+  parentGroup?: THREE.Group;
+  skillIndex?: number;
+}
+
+// Physically-calibrated lighting & atmospheric presets matching the hero travertine artwork
 const SKY_PRESETS: Record<
   TimeOfDay,
   {
@@ -55,102 +79,105 @@ const SKY_PRESETS: Record<
     sunIntensity: number;
     fillColor: string;
     fillIntensity: number;
+    exposure: number;
+    envIntensity: number;
+    windowEmissive: number;
+    accentLightIntensity: number;
+    cloudTint: string;
+    cloudOpacity: number;
     rayOpacity: number;
-    glowColor: string;
     nightMix: number;
     starOpacity: number;
     fireflyOpacity: number;
-    oceanTint: string;
+    oceanColor: string;
   }
 > = {
   day: {
-    bg: '#73B1E8',
-    fog: '#F6DADC',
-    fogDensity: 0.0042,
-    top: '#2E67B8',
-    mid: '#6DB6ED',
-    rose: '#F9BAC7',
-    horizon: '#FFEAC6',
-    sunDir: [-0.78, 0.14, -0.61],
-    hemiSky: '#D8EEFF',
-    hemiGround: '#F3B4BC',
-    hemiIntensity: 1.1,
-    sunColor: '#FFF3D1',
-    sunIntensity: 1.45,
-    fillColor: '#8FC6F7',
-    fillIntensity: 0.55,
-    rayOpacity: 0.12,
-    glowColor: '#FFE98E',
+    bg: '#8FB2D6',
+    fog: '#EDE2D6',
+    fogDensity: 0.0044,
+    top: '#3B6EA8',
+    mid: '#7FA9D6',
+    rose: '#E8D1CE',
+    horizon: '#F7EBD8',
+    sunDir: [-0.72, 0.34, -0.60],
+    hemiSky: '#DCEBFF',
+    hemiGround: '#CBB89E',
+    hemiIntensity: 0.95,
+    sunColor: '#FFF3DC',
+    sunIntensity: 2.65,
+    fillColor: '#9BC0E8',
+    fillIntensity: 0.65,
+    exposure: 1.08,
+    envIntensity: 0.9,
+    windowEmissive: 0.65,
+    accentLightIntensity: 1.6,
+    cloudTint: '#FAF3EA',
+    cloudOpacity: 0.56,
+    rayOpacity: 0.06,
     nightMix: 0,
     starOpacity: 0,
-    fireflyOpacity: 0.08,
-    oceanTint: '#FFFFFF',
+    fireflyOpacity: 0.14,
+    oceanColor: '#3B7EA1',
   },
   sunset: {
-    bg: '#D47B7F',
-    fog: '#F4B696',
-    fogDensity: 0.0052,
-    top: '#2B2158',
-    mid: '#9C4D82',
-    rose: '#ED7875',
-    horizon: '#FFD68A',
-    sunDir: [-0.88, 0.08, -0.46],
-    hemiSky: '#FFB899',
-    hemiGround: '#7C4B73',
-    hemiIntensity: 0.92,
-    sunColor: '#FFC985',
-    sunIntensity: 1.65,
-    fillColor: '#8B79C7',
+    bg: '#B88488',
+    fog: '#E7B49A',
+    fogDensity: 0.0054,
+    top: '#2D2856',
+    mid: '#87547E',
+    rose: '#DF8A79',
+    horizon: '#FFD79E',
+    sunDir: [-0.88, 0.11, -0.46],
+    hemiSky: '#F5BA9E',
+    hemiGround: '#7B566E',
+    hemiIntensity: 0.78,
+    sunColor: '#FFC478',
+    sunIntensity: 2.95,
+    fillColor: '#8B87C4',
     fillIntensity: 0.58,
-    rayOpacity: 0.24,
-    glowColor: '#FFE27A',
-    nightMix: 0.28,
-    starOpacity: 0.25,
-    fireflyOpacity: 0.65,
-    oceanTint: '#FFD2B8',
+    exposure: 1.12,
+    envIntensity: 0.68,
+    windowEmissive: 2.1,
+    accentLightIntensity: 5.5,
+    cloudTint: '#F5CEB8',
+    cloudOpacity: 0.6,
+    rayOpacity: 0.14,
+    nightMix: 0.25,
+    starOpacity: 0.22,
+    fireflyOpacity: 0.68,
+    oceanColor: '#3C5B7A',
   },
   night: {
-    bg: '#0E1938',
-    fog: '#19244A',
-    fogDensity: 0.0048,
-    top: '#060B1E',
-    mid: '#142452',
-    rose: '#2D3066',
-    horizon: '#4B4478',
-    sunDir: [0.65, 0.42, -0.63],
-    hemiSky: '#6C8CE6',
-    hemiGround: '#241B40',
-    hemiIntensity: 0.72,
+    bg: '#0E1730',
+    fog: '#19223E',
+    fogDensity: 0.0046,
+    top: '#060A18',
+    mid: '#122044',
+    rose: '#282C58',
+    horizon: '#403F6B',
+    sunDir: [0.62, 0.44, -0.65],
+    hemiSky: '#6886CF',
+    hemiGround: '#242038',
+    hemiIntensity: 0.52,
     sunColor: '#B8CEFF',
-    sunIntensity: 0.95,
-    fillColor: '#485BA8',
-    fillIntensity: 0.42,
-    rayOpacity: 0.04,
-    glowColor: '#FFF3B0',
+    sunIntensity: 1.25,
+    fillColor: '#415596',
+    fillIntensity: 0.38,
+    exposure: 0.96,
+    envIntensity: 0.32,
+    windowEmissive: 3.1,
+    accentLightIntensity: 8.5,
+    cloudTint: '#59638A',
+    cloudOpacity: 0.42,
+    rayOpacity: 0.02,
     nightMix: 1,
-    starOpacity: 0.95,
-    fireflyOpacity: 0.95,
-    oceanTint: '#4A6FA8',
+    starOpacity: 0.92,
+    fireflyOpacity: 0.92,
+    oceanColor: '#132642',
   },
 };
 
-interface CameraAnim {
-  endPos: THREE.Vector3;
-  endLook: THREE.Vector3;
-  active: boolean;
-}
-
-interface FloatingOrb {
-  mesh: THREE.Object3D;
-  baseY: number;
-  speed: number;
-  phase: number;
-  orbitAngle?: number;
-  orbitRadius?: number;
-  parentGroup?: THREE.Group;
-}
-
-// Pre-allocated math helpers outside render loop
 const _projVec = new THREE.Vector3();
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
@@ -160,7 +187,6 @@ function seededNoise(seed: number): number {
   return x - Math.floor(x);
 }
 
-// Displace top plateau perimeter organically so islands never look like geometric discs
 function sculptOrganicIslandTop(
   geo: THREE.CylinderGeometry,
   seedOffset: number,
@@ -172,16 +198,17 @@ function sculptOrganicIslandTop(
     const y = pos.getY(i);
     const z = pos.getZ(i);
     const r = Math.hypot(x, z);
-    if (r > radius * 0.35) {
+    if (r > radius * 0.32) {
       const ang = Math.atan2(z, x);
       const lobe =
-        Math.sin(ang * 4 + seedOffset) * 0.11 +
-        Math.cos(ang * 7 - seedOffset * 1.4) * 0.07;
+        Math.sin(ang * 4 + seedOffset) * 0.1 +
+        Math.cos(ang * 7 - seedOffset * 1.4) * 0.065 +
+        Math.sin(ang * 11 + seedOffset * 2.1) * 0.03;
       const factor = 1 + lobe;
       pos.setX(i, x * factor);
       pos.setZ(i, z * factor);
       if (y > 0) {
-        pos.setY(i, y + Math.sin(ang * 3 + seedOffset) * 0.06);
+        pos.setY(i, y + Math.sin(ang * 3 + seedOffset) * 0.055);
       }
     }
   }
@@ -190,7 +217,6 @@ function sculptOrganicIslandTop(
   return geo;
 }
 
-// Displace a segmented inverted rock cone into layered jagged anime mountain cliffs
 function sculptCraggyConeGeometry(
   geo: THREE.ConeGeometry,
   seedOffset: number,
@@ -207,8 +233,9 @@ function sculptCraggyConeGeometry(
       const ridge =
         Math.sin(angle * 5 + seedOffset) * 0.18 +
         Math.cos(angle * 9 - seedOffset * 1.7 + y * 0.65) * 0.11 +
-        Math.sin(y * 1.4 + seedOffset * 0.5) * 0.09;
-      const scale = 1 + ridge * Math.min(1, r / (radius * 0.42));
+        Math.sin(y * 1.65 + seedOffset * 0.5) * 0.09 +
+        Math.cos(angle * 13 + y * 2.1) * 0.045;
+      const scale = 1 + ridge * Math.min(1, r / (radius * 0.4));
       pos.setX(i, x * scale);
       pos.setZ(i, z * scale);
     }
@@ -300,7 +327,6 @@ export function AetherWorldCanvas({
     }
   }
 
-  // Trigger smooth camera flight when activeIslandId or entered changes
   useEffect(() => {
     const st = stateRef.current;
     if (!st.camera || !st.controls) return;
@@ -366,14 +392,16 @@ export function AetherWorldCanvas({
     };
 
     try {
+      const initialPreset = SKY_PRESETS[stateRef.current.timeOfDay];
+
       scene = new THREE.Scene();
-      scene.background = new THREE.Color('#73B1E8');
-      scene.fog = new THREE.FogExp2('#F6DADC', 0.0042);
+      scene.background = new THREE.Color(initialPreset.bg);
+      scene.fog = new THREE.FogExp2(initialPreset.fog, initialPreset.fogDensity);
 
       const width = container.clientWidth || window.innerWidth;
       const height = container.clientHeight || window.innerHeight;
 
-      camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 340);
+      camera = new THREE.PerspectiveCamera(42, width / height, 0.15, 360);
       const startIsl = stateRef.current.activeIslandId
         ? ISLANDS.find((i) => i.id === stateRef.current.activeIslandId)
         : null;
@@ -391,11 +419,12 @@ export function AetherWorldCanvas({
 
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
-        alpha: true,
+        alpha: false,
         powerPreference: 'high-performance',
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = initialPreset.exposure;
       renderer.setSize(width, height);
       renderer.setPixelRatio(
         isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
@@ -406,8 +435,14 @@ export function AetherWorldCanvas({
       container.innerHTML = '';
       container.appendChild(renderer.domElement);
 
+      const envTex = attachOutdoorSkyEnvironment(renderer, scene);
+      if (envTex) disposables.push(envTex);
+      if ('environmentIntensity' in scene) {
+        scene.environmentIntensity = initialPreset.envIntensity;
+      }
+
       const maxAnisotropy = Math.min(
-        4,
+        8,
         renderer.capabilities.getMaxAnisotropy() || 1
       );
 
@@ -447,10 +482,34 @@ export function AetherWorldCanvas({
       stateRef.current.controls = controls;
 
       // -----------------------------------------------------------------------
-      // MAKOTO SHINKAI ANIME SKY DOME SHADER (Day / Sunset / Starry Night)
+      // SHARED TEXTURES
       // -----------------------------------------------------------------------
-      const initialPreset = SKY_PRESETS[stateRef.current.timeOfDay];
-      const skyGeo = trackGeo(new THREE.SphereGeometry(190, 36, 24));
+      const sparkleTex = trackTex(createSparkleTexture());
+      const petalTex = trackTex(createPetalTexture());
+      const cloudTex = trackTex(createSoftCloudTexture());
+      const waterfallTex = trackTex(createRealisticWaterfallTexture(maxAnisotropy));
+      const waterNormal = trackTex(createWaterNormalMap(maxAnisotropy, 6, 6));
+      const poolNormal = trackTex(createWaterNormalMap(maxAnisotropy, 2, 2));
+
+      const grassPBR = createMeadowGrassPBR(maxAnisotropy, 3, 3);
+      const cliffPBR = createCliffRockPBR(maxAnisotropy, 2, 1);
+      const limestonePBR = createLimestonePBR(maxAnisotropy, 2, 2);
+      const champagneRoofPBR = createRoofTilePBR(maxAnisotropy, 'champagne', 3, 2);
+      const slateRoofPBR = createRoofTilePBR(maxAnisotropy, 'slate', 3, 2);
+      const barkPBR = createBarkPBR(maxAnisotropy);
+      disposables.push(
+        { dispose: () => disposePBRSet(grassPBR) },
+        { dispose: () => disposePBRSet(cliffPBR) },
+        { dispose: () => disposePBRSet(limestonePBR) },
+        { dispose: () => disposePBRSet(champagneRoofPBR) },
+        { dispose: () => disposePBRSet(slateRoofPBR) },
+        { dispose: () => disposePBRSet(barkPBR) }
+      );
+
+      // -----------------------------------------------------------------------
+      // PHYSICALLY-INSPIRED ATMOSPHERIC SKY DOME SHADER (Day / Sunset / Night)
+      // -----------------------------------------------------------------------
+      const skyGeo = trackGeo(new THREE.SphereGeometry(195, 42, 28));
       const skyMat = trackMat(
         new THREE.ShaderMaterial({
           side: THREE.BackSide,
@@ -485,8 +544,8 @@ export function AetherWorldCanvas({
             varying vec3 vWorldPos;
 
             float hash21(vec2 p) {
-              p = fract(p * vec2(123.34, 456.21));
-              p += dot(p, p + 45.32);
+              p = fract(p * vec2(127.1, 311.7));
+              p += dot(p, p + 34.53);
               return fract(p.x * p.y);
             }
 
@@ -501,34 +560,58 @@ export function AetherWorldCanvas({
               return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
             }
 
+            float fbm5(vec2 p) {
+              float s = 0.0;
+              float a = 0.5;
+              mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+              for (int i = 0; i < 5; i++) {
+                s += a * noise2D(p);
+                p = rot * p * 2.03 + 1.7;
+                a *= 0.5;
+              }
+              return s;
+            }
+
             void main() {
               vec3 dir = normalize(vWorldPos);
-              float h = clamp(dir.y, -0.05, 1.0);
+              float h = clamp(dir.y, -0.06, 1.0);
+
               vec3 col = mix(uHorizon, uRose, smoothstep(-0.02, 0.14, h));
-              col = mix(col, uMid, smoothstep(0.11, 0.40, h));
-              col = mix(col, uTop, smoothstep(0.38, 0.88, h));
+              col = mix(col, uMid, smoothstep(0.11, 0.42, h));
+              col = mix(col, uTop, smoothstep(0.38, 0.90, h));
 
-              vec2 skyUv = vec2(atan(dir.z, dir.x) * 2.8, dir.y * 9.5);
-              float n1 = noise2D(skyUv * 1.4);
-              float n2 = noise2D(skyUv * 3.1 + 4.2);
-              float cloudShape = smoothstep(0.55, 0.72, n1 * 0.65 + n2 * 0.35);
-              float cloudBand = smoothstep(0.05, 0.18, h) * (1.0 - smoothstep(0.48, 0.8, h));
-              vec3 dayCloud = mix(vec3(1.0, 0.89, 0.90), vec3(1.0, 0.98, 0.95), smoothstep(0.15, 0.45, h));
-              vec3 nightCloud = mix(vec3(0.20, 0.24, 0.44), vec3(0.35, 0.40, 0.62), smoothstep(0.15, 0.45, h));
-              vec3 cloudCol = mix(dayCloud, nightCloud, uNightMix);
-              col = mix(col, cloudCol, cloudShape * cloudBand * mix(0.72, 0.32, uNightMix));
-
+              // Atmospheric Mie scattering & soft solar halo
               float sunAmt = max(dot(dir, uSunDir), 0.0);
-              vec3 glowTint = mix(vec3(1.0, 0.85, 0.48), vec3(0.68, 0.82, 1.0), uNightMix);
-              col += glowTint * pow(sunAmt, mix(6.0, 12.0, uNightMix)) * mix(0.48, 0.35, uNightMix);
-              col = mix(col, mix(vec3(1.0, 0.98, 0.88), vec3(0.92, 0.96, 1.0), uNightMix), smoothstep(0.994, 0.9985, sunAmt));
+              vec3 mieColor = mix(vec3(1.0, 0.92, 0.74), vec3(0.66, 0.78, 1.0), uNightMix);
+              col += mieColor * pow(sunAmt, 7.0) * mix(0.42, 0.24, uNightMix);
+              col += mieColor * pow(sunAmt, 80.0) * mix(0.55, 0.30, uNightMix);
+              col = mix(col, mix(vec3(1.0, 0.98, 0.92), vec3(0.92, 0.96, 1.0), uNightMix), smoothstep(0.9965, 0.9992, sunAmt));
 
-              if (uNightMix > 0.05 && h > 0.06) {
-                vec2 starCell = floor(skyUv * 18.0);
-                float sr = hash21(starCell);
-                if (sr > 0.972) {
-                  float tw = 0.6 + 0.4 * sin(uTime * 2.5 + sr * 120.0);
-                  col += vec3(0.92, 0.95, 1.0) * tw * uNightMix * smoothstep(0.06, 0.25, h) * 0.85;
+              // Realistic high-altitude wispy cirrus clouds with forward scattering
+              if (h > 0.02) {
+                vec2 cloudUv = dir.xz / (h + 0.18) * 1.15 + vec2(uTime * 0.0025, 0.0);
+                float c1 = fbm5(cloudUv * 1.4);
+                float c2 = fbm5(cloudUv * 2.8 + vec2(3.1, -1.9));
+                float density = smoothstep(0.48, 0.78, c1 * 0.7 + c2 * 0.3);
+                float horizonMask = smoothstep(0.02, 0.16, h) * (1.0 - smoothstep(0.75, 0.98, h));
+                vec3 cloudLit = mix(vec3(1.0, 0.97, 0.93), vec3(0.28, 0.34, 0.54), uNightMix);
+                vec3 cloudShade = mix(vec3(0.76, 0.80, 0.88), vec3(0.14, 0.18, 0.32), uNightMix);
+                vec3 cCol = mix(cloudShade, cloudLit, smoothstep(0.35, 0.75, c2 + sunAmt * 0.35));
+                col = mix(col, cCol, density * horizonMask * mix(0.56, 0.22, uNightMix));
+              }
+
+              // Subtle Milky Way ribbon & crisp twinkling stars in twilight/night
+              if (uNightMix > 0.05 && h > 0.05) {
+                float mw = exp(-pow(dir.x * 1.2 + dir.z * 0.65 - 0.18, 2.0) * 14.0);
+                col += vec3(0.11, 0.13, 0.24) * mw * uNightMix * smoothstep(0.05, 0.4, h);
+                vec2 sc = vec2(atan(dir.z, dir.x) * 42.0, dir.y * 92.0);
+                vec2 cell = floor(sc);
+                float r = hash21(cell);
+                if (r > 0.978) {
+                  float tw = 0.55 + 0.45 * sin(uTime * 2.2 + r * 140.0);
+                  vec2 local = fract(sc) - 0.5;
+                  float dotStar = smoothstep(0.28, 0.04, length(local));
+                  col += vec3(0.94, 0.96, 1.0) * dotStar * tw * uNightMix * smoothstep(0.05, 0.22, h);
                 }
               }
 
@@ -539,25 +622,24 @@ export function AetherWorldCanvas({
       );
       scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-      // 3D Starfield for Sunset & Starry Night
-      const sparkleTex = trackTex(createSparkleTexture());
-      const starCount = 420;
+      // 3D Starfield
+      const starCount = 460;
       const starGeo = trackGeo(new THREE.BufferGeometry());
       const starPos = new Float32Array(starCount * 3);
       for (let i = 0; i < starCount; i++) {
         const theta = seededNoise(i * 7.3) * Math.PI * 2;
         const phi = seededNoise(i * 13.1) * Math.PI * 0.46;
-        const rad = 148 + seededNoise(i * 3.9) * 18;
+        const rad = 152 + seededNoise(i * 3.9) * 16;
         starPos[i * 3] = Math.sin(phi) * Math.cos(theta) * rad;
-        starPos[i * 3 + 1] = Math.cos(phi) * rad + 6;
+        starPos[i * 3 + 1] = Math.cos(phi) * rad + 8;
         starPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * rad;
       }
       starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
       const starMat = trackMat(
         new THREE.PointsMaterial({
           map: sparkleTex,
-          color: '#E6F0FF',
-          size: 1.45,
+          color: '#E8F1FF',
+          size: 1.15,
           transparent: true,
           opacity: initialPreset.starOpacity,
           depthWrite: false,
@@ -567,259 +649,305 @@ export function AetherWorldCanvas({
       const starField = new THREE.Points(starGeo, starMat);
       scene.add(starField);
 
-      // Luminous Celestial Moon (fades in for night)
+      // Soft Luminous Moon
       const moonMat = trackMat(
         new THREE.MeshBasicMaterial({
-          color: '#F4F8FF',
+          color: '#F2F6FF',
           transparent: true,
           opacity: initialPreset.nightMix,
         })
       );
       const moonMesh = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(5.2, 24, 18)),
+        trackGeo(new THREE.SphereGeometry(4.8, 28, 22)),
         moonMat
       );
-      moonMesh.position.set(82, 56, -80);
+      moonMesh.position.set(86, 58, -82);
       scene.add(moonMesh);
 
-      // Diagonal anime golden sunbeams
+      // Subtle atmospheric crepuscular sun rays
       const rayMat = trackMat(
         new THREE.MeshBasicMaterial({
-          color: '#FFE8A3',
+          color: '#FFEBC4',
           transparent: true,
-          opacity: 0.12,
+          opacity: initialPreset.rayOpacity,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           side: THREE.DoubleSide,
         })
       );
-      for (let r = 0; r < 4; r++) {
+      for (let r = 0; r < 3; r++) {
         const beam = new THREE.Mesh(
-          trackGeo(new THREE.PlaneGeometry(15 + r * 4, 115)),
+          trackGeo(new THREE.PlaneGeometry(18 + r * 5, 118)),
           rayMat
         );
-        beam.position.set(-50 + r * 14, 18 - r * 3, -60 + r * 6);
-        beam.rotation.z = -0.68 - r * 0.06;
+        beam.position.set(-48 + r * 16, 18 - r * 3, -64 + r * 8);
+        beam.rotation.z = -0.72 - r * 0.05;
         beam.rotation.y = 0.35;
         scene.add(beam);
       }
 
       // -----------------------------------------------------------------------
-      // ANIME CEL LIGHTING RIG
+      // PHOTOREALISTIC LIGHTING RIG
       // -----------------------------------------------------------------------
-      const hemiLight = new THREE.HemisphereLight('#D8EEFF', '#F3B4BC', 1.1);
-      hemiLight.position.set(0, 50, 0);
+      const hemiLight = new THREE.HemisphereLight(
+        initialPreset.hemiSky,
+        initialPreset.hemiGround,
+        initialPreset.hemiIntensity
+      );
+      hemiLight.position.set(0, 60, 0);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight('#FFF3D1', 1.45);
-      sunLight.position.set(-34, 36, 26);
+      const sunLight = new THREE.DirectionalLight(
+        initialPreset.sunColor,
+        initialPreset.sunIntensity
+      );
+      sunLight.position.set(-38, 34, 24);
       sunLight.castShadow = !isSoftwareGl;
       sunLight.shadow.mapSize.width = 2048;
       sunLight.shadow.mapSize.height = 2048;
-      sunLight.shadow.camera.near = 5;
-      sunLight.shadow.camera.far = 130;
-      const d = 40;
+      sunLight.shadow.camera.near = 6;
+      sunLight.shadow.camera.far = 140;
+      const d = 42;
       sunLight.shadow.camera.left = -d;
       sunLight.shadow.camera.right = d;
       sunLight.shadow.camera.top = d;
       sunLight.shadow.camera.bottom = -d;
-      sunLight.shadow.bias = -0.0005;
-      sunLight.shadow.normalBias = 0.02;
+      sunLight.shadow.bias = -0.0004;
+      sunLight.shadow.normalBias = 0.025;
+      sunLight.shadow.radius = 3;
       scene.add(sunLight);
 
-      const fillLight = new THREE.DirectionalLight('#8FC6F7', 0.55);
-      fillLight.position.set(28, 22, -24);
+      const fillLight = new THREE.DirectionalLight(
+        initialPreset.fillColor,
+        initialPreset.fillIntensity
+      );
+      fillLight.position.set(30, 20, -26);
       scene.add(fillLight);
 
-      // -----------------------------------------------------------------------
-      // CEL-SHADED MATERIALS & FINE ANIME INK OUTLINES
-      // -----------------------------------------------------------------------
-      const toon3 = trackTex(createToonGradientMap([102, 188, 255]));
-      const toon4 = trackTex(createToonGradientMap([84, 152, 214, 255]));
-
-      const grassTex = trackTex(createGrassTexture(maxAnisotropy));
-      const cliffTex = trackTex(createCliffRockTexture(maxAnisotropy));
-      const ivoryTex = trackTex(createIvoryStoneTexture(maxAnisotropy));
-      const cobaltRoofTex = trackTex(
-        createRoofTileTexture(maxAnisotropy, '#295FBD', '#5493EE')
-      );
-      const coralRoofTex = trackTex(
-        createRoofTileTexture(maxAnisotropy, '#E56D64', '#F89D91')
-      );
-      const waterfallTex = trackTex(createWaterfallTexture(maxAnisotropy));
-      const oceanTex = trackTex(createOceanTexture(maxAnisotropy));
-      const petalTex = trackTex(createPetalTexture());
-
-      const matInkOutline = trackMat(
-        new THREE.MeshBasicMaterial({
-          color: '#462D3B',
-          side: THREE.BackSide,
-        })
-      );
-
-      const addOutline = (mesh: THREE.Mesh, scale = 1.028): THREE.Mesh => {
-        const outline = new THREE.Mesh(mesh.geometry, matInkOutline);
-        outline.scale.setScalar(scale);
-        mesh.add(outline);
-        return outline;
+      const accentLights: THREE.PointLight[] = [];
+      const addWarmPointLight = (
+        parent: THREE.Object3D,
+        x: number,
+        y: number,
+        z: number,
+        color: string,
+        distance = 14
+      ) => {
+        const pl = new THREE.PointLight(
+          color,
+          initialPreset.accentLightIntensity,
+          distance,
+          1.8
+        );
+        pl.position.set(x, y, z);
+        parent.add(pl);
+        accentLights.push(pl);
       };
 
+      // -----------------------------------------------------------------------
+      // PBR ARCHITECTURAL & NATURAL MATERIALS (Zero cartoon outlines)
+      // -----------------------------------------------------------------------
       const matGrass = trackMat(
-        new THREE.MeshToonMaterial({
-          map: grassTex,
-          color: '#FFFFFF',
-          gradientMap: toon3,
+        new THREE.MeshStandardMaterial({
+          map: grassPBR.map,
+          bumpMap: grassPBR.bumpMap,
+          bumpScale: 0.08,
+          roughness: 0.92,
+          metalness: 0.02,
         })
       );
       const matGrassLush = trackMat(
-        new THREE.MeshToonMaterial({
-          map: grassTex,
-          color: '#E2FAD4',
-          gradientMap: toon3,
+        new THREE.MeshStandardMaterial({
+          map: grassPBR.map,
+          bumpMap: grassPBR.bumpMap,
+          bumpScale: 0.09,
+          color: '#E6F0D8',
+          roughness: 0.9,
+          metalness: 0.02,
         })
       );
       const matCliffRock = trackMat(
-        new THREE.MeshToonMaterial({
-          map: cliffTex,
-          color: '#FFFFFF',
-          gradientMap: toon4,
+        new THREE.MeshStandardMaterial({
+          map: cliffPBR.map,
+          bumpMap: cliffPBR.bumpMap,
+          bumpScale: 0.24,
+          roughnessMap: cliffPBR.roughnessMap,
+          roughness: 0.95,
+          metalness: 0.03,
         })
       );
       const matDarkRock = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#6B4C3C',
-          gradientMap: toon3,
+        new THREE.MeshStandardMaterial({
+          map: cliffPBR.map,
+          bumpMap: cliffPBR.bumpMap,
+          bumpScale: 0.22,
+          color: '#B5A89B',
+          roughness: 0.96,
+          metalness: 0.02,
         })
       );
       const matIvory = trackMat(
-        new THREE.MeshToonMaterial({
-          map: ivoryTex,
-          color: '#FFFDF7',
-          gradientMap: toon3,
+        new THREE.MeshStandardMaterial({
+          map: limestonePBR.map,
+          bumpMap: limestonePBR.bumpMap,
+          bumpScale: 0.075,
+          roughnessMap: limestonePBR.roughnessMap,
+          color: '#FAF4EA',
+          roughness: 0.72,
+          metalness: 0.04,
         })
       );
       const matWarmStone = trackMat(
-        new THREE.MeshToonMaterial({
-          map: ivoryTex,
-          color: '#F5E4CA',
-          gradientMap: toon3,
+        new THREE.MeshStandardMaterial({
+          map: limestonePBR.map,
+          bumpMap: limestonePBR.bumpMap,
+          bumpScale: 0.08,
+          roughnessMap: limestonePBR.roughnessMap,
+          color: '#E8D8BE',
+          roughness: 0.76,
+          metalness: 0.04,
         })
       );
-      const matCobaltRoof = trackMat(
-        new THREE.MeshToonMaterial({
-          map: cobaltRoofTex,
-          color: '#FFFFFF',
-          gradientMap: toon3,
+      const matChampagneRoof = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: champagneRoofPBR.map,
+          bumpMap: champagneRoofPBR.bumpMap,
+          bumpScale: 0.065,
+          roughness: 0.36,
+          metalness: 0.56,
         })
       );
-      const matCoralRoof = trackMat(
-        new THREE.MeshToonMaterial({
-          map: coralRoofTex,
-          color: '#FFFFFF',
-          gradientMap: toon3,
-        })
-      );
-      const matEmeraldFoliage = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#46A84A',
-          gradientMap: toon3,
-        })
-      );
-      const matSpringFoliage = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#6CC95D',
-          gradientMap: toon3,
-        })
-      );
-      const matSakura = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#FF94CC',
-          gradientMap: toon3,
-        })
-      );
-      const matSakuraDeep = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#F264AD',
-          gradientMap: toon3,
-        })
-      );
-      const matTreeTrunk = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#734E38',
-          gradientMap: toon3,
+      const matSlateRoof = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: slateRoofPBR.map,
+          bumpMap: slateRoofPBR.bumpMap,
+          bumpScale: 0.06,
+          roughness: 0.44,
+          metalness: 0.34,
         })
       );
       const matGold = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#F5C95D',
-          emissive: '#8A5E14',
-          emissiveIntensity: 0.16,
-          gradientMap: toon4,
+        new THREE.MeshStandardMaterial({
+          color: '#D2AD6C',
+          roughness: 0.24,
+          metalness: 0.88,
         })
       );
-      const matGlow = trackMat(
-        new THREE.MeshBasicMaterial({
-          color: '#FFE98E',
+      const matBronze = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#7A6750',
+          roughness: 0.38,
+          metalness: 0.72,
+        })
+      );
+      const matWindowGlow = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#FFF2CF',
+          emissive: '#FFBA52',
+          emissiveIntensity: initialPreset.windowEmissive,
+          roughness: 0.2,
+          metalness: 0.05,
         })
       );
       const matGlass = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#B8ECFF',
-          gradientMap: toon3,
+        new THREE.MeshPhysicalMaterial({
+          color: '#E2F1F8',
+          roughness: 0.06,
+          metalness: 0.08,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
           transparent: true,
-          opacity: 0.56,
+          opacity: 0.44,
+          envMapIntensity: 1.75,
+        })
+      );
+      const matTreeTrunk = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: barkPBR.map,
+          bumpMap: barkPBR.bumpMap,
+          bumpScale: 0.1,
+          roughness: 0.94,
+          metalness: 0.02,
+        })
+      );
+      const matForestFoliage = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#3F6632',
+          roughness: 0.88,
+          metalness: 0.02,
+        })
+      );
+      const matOliveFoliage = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#5B7E3E',
+          roughness: 0.86,
+          metalness: 0.02,
+        })
+      );
+      const matCypressFoliage = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#304E2A',
+          roughness: 0.9,
+          metalness: 0.02,
+        })
+      );
+      const matBlossomPale = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#E8C5CF',
+          roughness: 0.84,
+          metalness: 0.02,
+        })
+      );
+      const matBlossomWarm = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#D4A5B5',
+          roughness: 0.84,
+          metalness: 0.02,
+        })
+      );
+      const matBannerBurgundy = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#8D3A46',
+          roughness: 0.78,
+          metalness: 0.05,
+          side: THREE.DoubleSide,
+        })
+      );
+      const matBannerSlate = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: '#344B6E',
+          roughness: 0.78,
+          metalness: 0.08,
+          side: THREE.DoubleSide,
         })
       );
       const matWaterfall = trackMat(
-        new THREE.MeshBasicMaterial({
+        new THREE.MeshStandardMaterial({
           map: waterfallTex,
-          color: '#FFFFFF',
+          color: '#EBF8FC',
+          emissive: '#B6DCE8',
+          emissiveIntensity: 0.14,
           transparent: true,
-          opacity: 0.94,
+          opacity: 0.84,
+          roughness: 0.18,
+          metalness: 0.05,
+          depthWrite: false,
           side: THREE.DoubleSide,
         })
       );
       const matWaterPool = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#40CBE8',
-          emissive: '#147A9E',
-          emissiveIntensity: 0.24,
-          gradientMap: toon3,
-        })
-      );
-      const matCloud = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#FFF7F4',
-          emissive: '#F7C6C8',
-          emissiveIntensity: 0.24,
-          gradientMap: toon3,
+        new THREE.MeshStandardMaterial({
+          color: '#3B8FA6',
+          normalMap: poolNormal,
+          normalScale: new THREE.Vector2(0.42, 0.42),
+          roughness: 0.12,
+          metalness: 0.24,
           transparent: true,
-          opacity: 0.94,
-        })
-      );
-      const matMist = trackMat(
-        new THREE.MeshBasicMaterial({
-          color: '#F5FCFF',
-          transparent: true,
-          opacity: 0.8,
-        })
-      );
-      const matBannerCrimson = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#EB4D72',
-          gradientMap: toon3,
-          side: THREE.DoubleSide,
-        })
-      );
-      const matBannerCobalt = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#3472CF',
-          gradientMap: toon3,
-          side: THREE.DoubleSide,
+          opacity: 0.92,
         })
       );
 
-      // Animated swirling magic portal shader
+      // Luminous swirling portal shader
       const portalShaderMat = trackMat(
         new THREE.ShaderMaterial({
           transparent: true,
@@ -841,74 +969,88 @@ export function AetherWorldCanvas({
               vec2 p = vUv * 2.0 - 1.0;
               float r = length(p);
               float a = atan(p.y, p.x);
-              float swirl = sin(r * 14.0 - uTime * 3.2 + a * 3.0) * 0.5 + 0.5;
-              float ring = smoothstep(0.82, 0.94, r) * (1.0 - smoothstep(0.95, 1.0, r));
-              vec3 coreCol = mix(vec3(0.32, 0.88, 1.0), vec3(1.0, 0.95, 0.72), swirl * 0.65);
-              coreCol = mix(coreCol, vec3(1.0, 0.86, 0.45), ring);
-              float alpha = (1.0 - smoothstep(0.88, 1.0, r)) * 0.94;
-              gl_FragColor = vec4(coreCol, alpha);
+              float swirl1 = sin(r * 12.0 - uTime * 2.4 + a * 3.0) * 0.5 + 0.5;
+              float swirl2 = cos(r * 18.0 - uTime * 1.6 - a * 2.0) * 0.5 + 0.5;
+              float ring = smoothstep(0.76, 0.92, r) * (1.0 - smoothstep(0.95, 1.0, r));
+              vec3 core = mix(vec3(0.46, 0.72, 0.88), vec3(0.98, 0.95, 0.88), swirl1 * 0.6 + swirl2 * 0.3);
+              core = mix(core, vec3(0.98, 0.86, 0.62), ring * 0.9);
+              float alpha = (1.0 - smoothstep(0.88, 1.0, r)) * 0.86;
+              gl_FragColor = vec4(core, alpha);
             }
           `,
         })
       );
 
       // -----------------------------------------------------------------------
-      // LOWER TURQUOISE SEA & DISTANT MISTY MOUNTAIN RING
+      // DISTANT SUNLIT OCEAN & HAZY MOUNTAIN HORIZON
       // -----------------------------------------------------------------------
       const oceanMat = trackMat(
-        new THREE.MeshBasicMaterial({
-          map: oceanTex,
-          color: '#FFFFFF',
+        new THREE.MeshStandardMaterial({
+          color: initialPreset.oceanColor,
+          normalMap: waterNormal,
+          normalScale: new THREE.Vector2(0.55, 0.55),
+          roughness: 0.16,
+          metalness: 0.28,
         })
       );
       const oceanDisc = new THREE.Mesh(
-        trackGeo(new THREE.CircleGeometry(180, 48)),
+        trackGeo(new THREE.CircleGeometry(190, 56)),
         oceanMat
       );
       oceanDisc.rotation.x = -Math.PI / 2;
-      oceanDisc.position.y = -21;
+      oceanDisc.position.y = -22;
+      oceanDisc.receiveShadow = true;
       scene.add(oceanDisc);
 
       const mountainMat = trackMat(
-        new THREE.MeshToonMaterial({
-          color: '#7B93BE',
-          gradientMap: toon3,
+        new THREE.MeshStandardMaterial({
+          color: '#73829A',
+          roughness: 0.96,
+          metalness: 0.02,
         })
       );
-      for (let m = 0; m < 20; m++) {
-        const ang = (m / 20) * Math.PI * 2 + 0.12;
-        const dist = 86 + (m % 3) * 14;
-        const mh = 17 + (m % 4) * 7.5;
-        const mr = 10.5 + (m % 3) * 4;
+      for (let m = 0; m < 22; m++) {
+        const ang = (m / 22) * Math.PI * 2 + 0.12;
+        const dist = 92 + (m % 3) * 16;
+        const mh = 18 + (m % 4) * 8;
+        const mr = 12 + (m % 3) * 4.5;
         const peak = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(mr, mh, 7)),
+          sculptCraggyConeGeometry(
+            trackGeo(new THREE.ConeGeometry(mr, mh, 10, 4)),
+            m * 1.9,
+            mr
+          ),
           mountainMat
         );
         peak.position.set(
           Math.cos(ang) * dist,
-          -20 + mh * 0.42,
+          -21 + mh * 0.42,
           Math.sin(ang) * dist
         );
-        peak.rotation.y = m * 0.8;
+        peak.rotation.y = m * 0.7;
         scene.add(peak);
       }
 
       const clickableMeshes: THREE.Object3D[] = [];
       const islandGroups: Partial<Record<IslandId, THREE.Group>> = {};
       const floatingOrbs: FloatingOrb[] = [];
-      const waterfallDrops: Array<{
-        mesh: THREE.Mesh;
-        startY: number;
-        minY: number;
-        speed: number;
+      const waterfallMistSprites: Array<{
+        sprite: THREE.Sprite;
+        baseY: number;
+        phase: number;
       }> = [];
       const flags: Array<{ mesh: THREE.Mesh; phase: number }> = [];
+      const floatingShards: Array<{
+        mesh: THREE.Mesh;
+        baseY: number;
+        phase: number;
+      }> = [];
 
-      // Selection ring
-      const ringGeo = trackGeo(new THREE.RingGeometry(6.2, 6.6, 56));
+      // Subtle glowing selection ring
+      const ringGeo = trackGeo(new THREE.RingGeometry(6.15, 6.42, 64));
       const ringMat = trackMat(
         new THREE.MeshBasicMaterial({
-          color: '#FFD86E',
+          color: '#E6C27A',
           side: THREE.DoubleSide,
           transparent: true,
           opacity: 0,
@@ -920,7 +1062,9 @@ export function AetherWorldCanvas({
       scene.add(selectionRing);
       stateRef.current.islandGroups = islandGroups;
 
-      // Helper: layered anime tree (emerald or sakura)
+      // -----------------------------------------------------------------------
+      // REALISTIC ARCHITECTURAL & BOTANICAL BUILDERS
+      // -----------------------------------------------------------------------
       const addTree = (
         parent: THREE.Group,
         x: number,
@@ -931,42 +1075,78 @@ export function AetherWorldCanvas({
       ) => {
         const tree = new THREE.Group();
         tree.position.set(x, y, z);
+
         const trunk = new THREE.Mesh(
           trackGeo(
-            new THREE.CylinderGeometry(0.1 * scale, 0.19 * scale, 1.3 * scale, 7)
+            new THREE.CylinderGeometry(0.08 * scale, 0.2 * scale, 1.45 * scale, 9)
           ),
           matTreeTrunk
         );
-        trunk.position.y = 0.65 * scale;
+        trunk.position.y = 0.7 * scale;
         trunk.castShadow = true;
-        addOutline(trunk, 1.05);
+        trunk.receiveShadow = true;
         tree.add(trunk);
 
-        const puffGeo = trackGeo(new THREE.IcosahedronGeometry(0.75 * scale, 1));
-        const crown1 = new THREE.Mesh(puffGeo, foliageMat);
-        crown1.position.y = 1.45 * scale;
-        crown1.scale.set(1.18, 0.78, 1.18);
-        crown1.castShadow = true;
-        addOutline(crown1, 1.035);
+        // Two angled branches for organic silhouette
+        const b1 = new THREE.Mesh(
+          trackGeo(
+            new THREE.CylinderGeometry(0.04 * scale, 0.08 * scale, 0.72 * scale, 7)
+          ),
+          matTreeTrunk
+        );
+        b1.position.set(0.18 * scale, 1.2 * scale, 0.06 * scale);
+        b1.rotation.z = -0.58;
+        const b2 = b1.clone();
+        b2.position.set(-0.16 * scale, 1.15 * scale, -0.08 * scale);
+        b2.rotation.z = 0.54;
+        tree.add(b1, b2);
 
-        const crown2 = new THREE.Mesh(puffGeo, foliageMat);
-        crown2.position.set(0.35 * scale, 1.72 * scale, 0.18 * scale);
-        crown2.scale.set(0.82, 0.62, 0.82);
-        crown2.castShadow = true;
-        addOutline(crown2, 1.035);
-
-        const crown3 = new THREE.Mesh(puffGeo, foliageMat);
-        crown3.position.set(-0.32 * scale, 1.62 * scale, -0.18 * scale);
-        crown3.scale.set(0.74, 0.56, 0.74);
-        crown3.castShadow = true;
-        addOutline(crown3, 1.035);
-
-        tree.add(crown1, crown2, crown3);
+        const puffGeo = trackGeo(new THREE.IcosahedronGeometry(0.68 * scale, 2));
+        const clusters: Array<[number, number, number, number, number, number]> = [
+          [0, 1.52, 0, 1.2, 0.78, 1.15],
+          [0.42, 1.66, 0.16, 0.85, 0.65, 0.82],
+          [-0.38, 1.58, -0.18, 0.8, 0.62, 0.78],
+          [0.14, 1.92, -0.22, 0.7, 0.58, 0.68],
+          [-0.12, 1.38, 0.34, 0.72, 0.56, 0.72],
+        ];
+        clusters.forEach(([cx, cy, cz, sx, sy, sz]) => {
+          const leaf = new THREE.Mesh(puffGeo, foliageMat);
+          leaf.position.set(cx * scale, cy * scale, cz * scale);
+          leaf.scale.set(sx, sy, sz);
+          leaf.castShadow = true;
+          leaf.receiveShadow = true;
+          tree.add(leaf);
+        });
         parent.add(tree);
       };
 
-      // Helper: tall tapered fairy-tale anime spire roof with eaves, collar & pennant flag
-      const addFairySpire = (
+      const addCypress = (
+        parent: THREE.Group,
+        x: number,
+        y: number,
+        z: number,
+        scale: number
+      ) => {
+        const trunk = new THREE.Mesh(
+          trackGeo(
+            new THREE.CylinderGeometry(0.05 * scale, 0.09 * scale, 0.55 * scale, 7)
+          ),
+          matTreeTrunk
+        );
+        trunk.position.set(x, y + 0.28 * scale, z);
+        const cone = new THREE.Mesh(
+          trackGeo(
+            new THREE.ConeGeometry(0.32 * scale, 1.95 * scale, 10)
+          ),
+          matCypressFoliage
+        );
+        cone.position.set(x, y + 1.35 * scale, z);
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        parent.add(trunk, cone);
+      };
+
+      const addSpireRoof = (
         parent: THREE.Group,
         x: number,
         y: number,
@@ -976,73 +1156,88 @@ export function AetherWorldCanvas({
         roofMat: THREE.Material,
         withFlag = true
       ) => {
+        const cornice = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(radius * 1.12, radius * 1.04, 0.14, 16)),
+          matWarmStone
+        );
+        cornice.position.set(x, y, z);
+        cornice.castShadow = true;
+
         const collar = new THREE.Mesh(
-          trackGeo(new THREE.TorusGeometry(radius * 1.05, radius * 0.11, 8, 16)),
+          trackGeo(new THREE.TorusGeometry(radius * 1.02, radius * 0.08, 10, 20)),
           matGold
         );
         collar.rotation.x = Math.PI / 2;
-        collar.position.set(x, y, z);
+        collar.position.set(x, y + 0.06, z);
 
         const eaves = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(radius * 1.24, height * 0.24, 10)),
+          trackGeo(new THREE.ConeGeometry(radius * 1.2, height * 0.25, 16)),
           roofMat
         );
-        eaves.position.set(x, y + height * 0.11, z);
-        addOutline(eaves, 1.03);
+        eaves.position.set(x, y + height * 0.12, z);
+        eaves.castShadow = true;
 
         const cone = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(radius * 0.92, height, 10)),
+          trackGeo(new THREE.ConeGeometry(radius * 0.88, height, 16)),
           roofMat
         );
         cone.position.set(x, y + height * 0.52, z);
         cone.castShadow = true;
-        addOutline(cone, 1.03);
 
-        const needle = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(radius * 0.14, height * 0.35, 6)),
+        const finialBase = new THREE.Mesh(
+          trackGeo(new THREE.SphereGeometry(radius * 0.16, 12, 10)),
           matGold
         );
-        needle.position.set(x, y + height * 1.12, z);
+        finialBase.position.set(x, y + height * 1.02, z);
 
-        parent.add(collar, eaves, cone, needle);
+        const needle = new THREE.Mesh(
+          trackGeo(new THREE.ConeGeometry(radius * 0.09, height * 0.36, 8)),
+          matGold
+        );
+        needle.position.set(x, y + height * 1.18, z);
+
+        parent.add(cornice, collar, eaves, cone, finialBase, needle);
 
         if (withFlag) {
           const pennant = new THREE.Mesh(
-            trackGeo(new THREE.PlaneGeometry(radius * 0.75, radius * 0.32)),
-            matBannerCobalt
+            trackGeo(new THREE.PlaneGeometry(radius * 0.72, radius * 0.26)),
+            matBannerSlate
           );
-          pennant.position.set(
-            x + radius * 0.38,
-            y + height * 1.18,
-            z
-          );
+          pennant.position.set(x + radius * 0.36, y + height * 1.22, z);
           parent.add(pennant);
           flags.push({ mesh: pennant, phase: x + z });
         }
       };
 
-      // Helper: build glowing lantern post
       const addLantern = (
         parent: THREE.Group,
         x: number,
         y: number,
         z: number
       ) => {
+        const base = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(0.08, 0.12, 0.16, 8)),
+          matBronze
+        );
+        base.position.set(x, y + 0.08, z);
         const post = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.05, 0.075, 0.92, 6)),
+          trackGeo(new THREE.CylinderGeometry(0.04, 0.055, 0.92, 8)),
+          matBronze
+        );
+        post.position.set(x, y + 0.54, z);
+        const bulb = new THREE.Mesh(
+          trackGeo(new THREE.SphereGeometry(0.11, 10, 10)),
+          matWindowGlow
+        );
+        bulb.position.set(x, y + 1.05, z);
+        const cap = new THREE.Mesh(
+          trackGeo(new THREE.ConeGeometry(0.15, 0.12, 6)),
           matGold
         );
-        post.position.set(x, y + 0.46, z);
-        const bulb = new THREE.Mesh(
-          trackGeo(new THREE.OctahedronGeometry(0.16, 0)),
-          matGlow
-        );
-        bulb.position.set(x, y + 1.0, z);
-        addOutline(bulb, 1.06);
-        parent.add(post, bulb);
+        cap.position.set(x, y + 1.17, z);
+        parent.add(base, post, bulb, cap);
       };
 
-      // Helper: vibrant animated anime waterfall cascade
       const addWaterfall = (
         parent: THREE.Group,
         x: number,
@@ -1051,7 +1246,7 @@ export function AetherWorldCanvas({
         wWidth: number,
         wHeight: number,
         rotY: number,
-        dropCount = 8
+        mistCount = 5
       ) => {
         const wfGroup = new THREE.Group();
         wfGroup.position.set(x, y, z);
@@ -1059,14 +1254,14 @@ export function AetherWorldCanvas({
 
         const crest = new THREE.Mesh(
           trackGeo(
-            new THREE.CylinderGeometry(wWidth * 0.55, wWidth * 0.65, 0.24, 10)
+            new THREE.CylinderGeometry(wWidth * 0.52, wWidth * 0.62, 0.22, 14)
           ),
           matWaterPool
         );
-        crest.position.set(0, 0.08, -0.15);
+        crest.position.set(0, 0.06, -0.14);
         wfGroup.add(crest);
 
-        const ribbonGeo = trackGeo(new THREE.PlaneGeometry(wWidth, wHeight, 4, 8));
+        const ribbonGeo = trackGeo(new THREE.PlaneGeometry(wWidth, wHeight, 6, 12));
         const pos = ribbonGeo.attributes.position;
         for (let i = 0; i < pos.count; i++) {
           const py = pos.getY(i);
@@ -1076,58 +1271,57 @@ export function AetherWorldCanvas({
         ribbonGeo.computeVertexNormals();
 
         const ribbon = new THREE.Mesh(ribbonGeo, matWaterfall);
-        ribbon.position.set(0, -wHeight * 0.5 + 0.05, 0.05);
+        ribbon.position.set(0, -wHeight * 0.5 + 0.06, 0.05);
         wfGroup.add(ribbon);
 
-        const dropGeo = trackGeo(new THREE.SphereGeometry(0.18, 7, 6));
-        for (let dIdx = 0; dIdx < dropCount; dIdx++) {
-          const drop = new THREE.Mesh(dropGeo, matMist);
-          drop.scale.set(0.85, 1.45, 0.85);
-          drop.position.set(
-            (seededNoise(dIdx * 3.1 + x) - 0.5) * wWidth * 0.78,
-            -(dIdx / dropCount) * wHeight,
-            0.16
-          );
-          wfGroup.add(drop);
-          waterfallDrops.push({
-            mesh: drop,
-            startY: 0,
-            minY: -wHeight,
-            speed: 2.9 + (dIdx % 3) * 0.65,
-          });
-        }
+        // Secondary recessed cascade layer for volumetric depth
+        const ribbonBack = new THREE.Mesh(ribbonGeo, matWaterfall);
+        ribbonBack.position.set(0.06, -wHeight * 0.5 + 0.02, -0.1);
+        ribbonBack.scale.set(0.84, 1.0, 1);
+        wfGroup.add(ribbonBack);
 
-        for (let m = 0; m < 4; m++) {
-          const mist = new THREE.Mesh(
-            trackGeo(new THREE.SphereGeometry(0.62 + m * 0.14, 9, 7)),
-            matMist
+        for (let m = 0; m < mistCount; m++) {
+          const mistMat = trackMat(
+            new THREE.SpriteMaterial({
+              map: cloudTex,
+              color: '#F4F8FA',
+              transparent: true,
+              opacity: 0.45,
+              depthWrite: false,
+            })
           );
-          mist.scale.set(1.25, 0.65, 1.15);
-          mist.position.set(
-            (m - 1.5) * (wWidth * 0.35),
-            -wHeight + 0.2,
-            0.25 + (m % 2) * 0.3
+          const sp = new THREE.Sprite(mistMat);
+          const s = wWidth * (1.2 + (m % 2) * 0.55);
+          sp.scale.set(s * 1.4, s * 0.9, 1);
+          sp.position.set(
+            (seededNoise(m * 3.7 + x) - 0.5) * wWidth * 0.9,
+            -wHeight + 0.4 + (m % 3) * 0.5,
+            0.25 + (m % 2) * 0.35
           );
-          wfGroup.add(mist);
+          wfGroup.add(sp);
+          waterfallMistSprites.push({
+            sprite: sp,
+            baseY: sp.position.y,
+            phase: m * 1.3 + x,
+          });
         }
 
         parent.add(wfGroup);
       };
 
-      // Helper: scatter colorful wildflower beds across an island's green lawn
       const flowerColors = [
-        '#FF72BC',
-        '#F03E8C',
-        '#FFE066',
-        '#FF8566',
-        '#BC8EFF',
-        '#FFFFFF',
+        '#EAE3D2',
+        '#DFB7C1',
+        '#C8A878',
+        '#B8B6CA',
+        '#9FB28A',
       ];
-      const flowerGeo = trackGeo(new THREE.DodecahedronGeometry(0.15, 0));
+      const flowerGeo = trackGeo(new THREE.IcosahedronGeometry(0.14, 1));
       const flowerMat = trackMat(
-        new THREE.MeshToonMaterial({
+        new THREE.MeshStandardMaterial({
           color: '#FFFFFF',
-          gradientMap: toon3,
+          roughness: 0.88,
+          metalness: 0.02,
         })
       );
       const addFlowerBeds = (
@@ -1142,10 +1336,10 @@ export function AetherWorldCanvas({
           const ang = seededNoise(seedBase + i * 1.37) * Math.PI * 2;
           const dist =
             minR + seededNoise(seedBase + i * 2.91) * Math.max(0.4, radius - minR);
-          const sc = 0.75 + seededNoise(seedBase + i * 4.13) * 0.9;
-          _dummy.position.set(Math.cos(ang) * dist, 0.48, Math.sin(ang) * dist);
+          const sc = 0.65 + seededNoise(seedBase + i * 4.13) * 0.85;
+          _dummy.position.set(Math.cos(ang) * dist, 0.46, Math.sin(ang) * dist);
           _dummy.rotation.set(0, ang, 0);
-          _dummy.scale.set(sc, sc * 0.85, sc);
+          _dummy.scale.set(sc * 1.15, sc * 0.7, sc * 1.15);
           _dummy.updateMatrix();
           inst.setMatrixAt(i, _dummy.matrix);
           _color.set(flowerColors[i % flowerColors.length]);
@@ -1157,7 +1351,6 @@ export function AetherWorldCanvas({
         parent.add(inst);
       };
 
-      // Helper: sculpted jagged floating mountain island base (organic perimeter, moss overhangs, deep cliffs)
       const createIslandBase = (
         id: IslandId,
         pos: [number, number, number],
@@ -1172,7 +1365,7 @@ export function AetherWorldCanvas({
 
         const topGeo = sculptOrganicIslandTop(
           trackGeo(
-            new THREE.CylinderGeometry(radius, radius * 0.94, 0.75, 24, 1)
+            new THREE.CylinderGeometry(radius, radius * 0.94, 0.78, 32, 1)
           ),
           seed,
           radius
@@ -1182,54 +1375,49 @@ export function AetherWorldCanvas({
         topMesh.receiveShadow = true;
         topMesh.castShadow = true;
         topMesh.userData = { islandId: id };
-        addOutline(topMesh, 1.018);
         group.add(topMesh);
         clickableMeshes.push(topMesh);
 
-        // Overhanging emerald & sakura foliage clusters draping around cliff edge
-        const mossCount = 22;
-        const mossGeo = trackGeo(new THREE.IcosahedronGeometry(0.48, 0));
-        for (let m = 0; m < mossCount; m++) {
+        // Hanging natural moss & shrub clusters along cliff rim
+        const mossGeo = trackGeo(new THREE.IcosahedronGeometry(0.48, 1));
+        for (let m = 0; m < 28; m++) {
           const ang =
-            (m / mossCount) * Math.PI * 2 + seededNoise(seed + m) * 0.25;
+            (m / 28) * Math.PI * 2 + seededNoise(seed + m) * 0.25;
           const moss = new THREE.Mesh(
             mossGeo,
-            m % 5 === 0
-              ? matSakura
-              : m % 2 === 0
-              ? matEmeraldFoliage
-              : matSpringFoliage
+            m % 3 === 0 ? matOliveFoliage : matForestFoliage
           );
-          const sc = 0.9 + seededNoise(seed + m * 3.1) * 0.85;
-          moss.scale.set(sc * 1.2, sc * 1.3, sc * 0.95);
+          const sc = 0.8 + seededNoise(seed + m * 3.1) * 0.95;
+          moss.scale.set(sc * 1.25, sc * 1.05, sc * 0.95);
           moss.position.set(
             Math.cos(ang) * radius * 0.96,
-            0.05 - (m % 3) * 0.16,
+            0.06 - (m % 3) * 0.18,
             Math.sin(ang) * radius * 0.96
           );
+          moss.castShadow = true;
+          moss.receiveShadow = true;
           group.add(moss);
         }
 
         const skirtMesh = new THREE.Mesh(
           sculptCraggyConeGeometry(
-            trackGeo(
-              new THREE.ConeGeometry(radius * 0.95, 1.1, 18, 2)
-            ),
+            trackGeo(new THREE.ConeGeometry(radius * 0.95, 1.25, 22, 3)),
             seed + 1.5,
             radius
           ),
           matCliffRock
         );
         skirtMesh.rotation.x = Math.PI;
-        skirtMesh.position.y = -0.68;
+        skirtMesh.position.y = -0.72;
         skirtMesh.castShadow = true;
+        skirtMesh.receiveShadow = true;
         skirtMesh.userData = { islandId: id };
         group.add(skirtMesh);
         clickableMeshes.push(skirtMesh);
 
         const cliffH = radius * cliffDepthMult;
         const rockGeo = sculptCraggyConeGeometry(
-          trackGeo(new THREE.ConeGeometry(radius * 0.88, cliffH, 16, 6)),
+          trackGeo(new THREE.ConeGeometry(radius * 0.88, cliffH, 22, 8)),
           seed,
           radius
         );
@@ -1237,18 +1425,18 @@ export function AetherWorldCanvas({
         rockMesh.rotation.x = Math.PI;
         rockMesh.position.y = -(cliffH * 0.5 + 0.72);
         rockMesh.castShadow = true;
+        rockMesh.receiveShadow = true;
         rockMesh.userData = { islandId: id };
-        addOutline(rockMesh, 1.024);
         group.add(rockMesh);
         clickableMeshes.push(rockMesh);
 
-        // Secondary flanking cliff crags
+        // Secondary layered crag spires
         for (let s = 0; s < 6; s++) {
           const ang = (s / 6) * Math.PI * 2 + seed * 0.3;
-          const subR = radius * (0.28 + (s % 2) * 0.11);
+          const subR = radius * (0.28 + (s % 2) * 0.12);
           const subH = cliffH * (0.52 + (s % 3) * 0.16);
           const spireGeo = sculptCraggyConeGeometry(
-            trackGeo(new THREE.ConeGeometry(subR, subH, 8, 3)),
+            trackGeo(new THREE.ConeGeometry(subR, subH, 10, 4)),
             seed + s * 4.2,
             subR
           );
@@ -1262,8 +1450,34 @@ export function AetherWorldCanvas({
             -(subH * 0.5 + 0.62),
             Math.sin(ang) * radius * 0.48
           );
-          addOutline(spire, 1.028);
+          spire.castShadow = true;
+          spire.receiveShadow = true;
           group.add(spire);
+        }
+
+        // Small levitating rock shards beneath each island for realistic gravity magic
+        for (let f = 0; f < 3; f++) {
+          const ang = seed + f * 2.1;
+          const shard = new THREE.Mesh(
+            sculptCraggyConeGeometry(
+              trackGeo(new THREE.ConeGeometry(0.45 + f * 0.12, 1.15 + f * 0.3, 7, 2)),
+              seed + f * 5,
+              0.5
+            ),
+            matDarkRock
+          );
+          shard.rotation.x = Math.PI;
+          shard.position.set(
+            Math.cos(ang) * radius * 0.62,
+            -cliffH * 0.72 - f * 0.9,
+            Math.sin(ang) * radius * 0.62
+          );
+          group.add(shard);
+          floatingShards.push({
+            mesh: shard,
+            baseY: shard.position.y,
+            phase: seed + f * 1.7,
+          });
         }
 
         scene.add(group);
@@ -1271,7 +1485,6 @@ export function AetherWorldCanvas({
         return group;
       };
 
-      // Helper: ornate fairy-tale multi-spire castle builder
       const addCastleWing = (
         parent: THREE.Group,
         x: number,
@@ -1291,30 +1504,39 @@ export function AetherWorldCanvas({
         wing.castShadow = true;
         wing.receiveShadow = true;
         wing.userData = { islandId };
-        addOutline(wing, 1.028);
         parent.add(wing);
         clickableMeshes.push(wing);
 
-        // Pitched gable roof
+        // Limestone plinth & roof cornice
+        const plinth = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(w + 0.16, 0.22, dLen + 0.16)),
+          matWarmStone
+        );
+        plinth.position.set(x, y + 0.11, z);
+        const trim = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(w + 0.18, 0.14, dLen + 0.18)),
+          matWarmStone
+        );
+        trim.position.set(x, y + h, z);
+        parent.add(plinth, trim);
+
         const roof = new THREE.Mesh(
           trackGeo(
-            new THREE.ConeGeometry(Math.max(w, dLen) * 0.72, h * 0.75, 4)
+            new THREE.ConeGeometry(Math.max(w, dLen) * 0.72, h * 0.72, 4)
           ),
           roofMat
         );
         roof.rotation.y = Math.PI / 4;
-        roof.position.set(x, y + h + h * 0.35, z);
+        roof.position.set(x, y + h + h * 0.36, z);
         roof.castShadow = true;
-        addOutline(roof, 1.03);
         parent.add(roof);
 
-        // Warm glowing front windows
         for (let wx = -1; wx <= 1; wx += 2) {
           const win = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(0.24, 0.48, 0.08)),
-            matGlow
+            trackGeo(new THREE.BoxGeometry(0.24, 0.54, 0.08)),
+            matWindowGlow
           );
-          win.position.set(x + wx * (w * 0.25), y + h * 0.55, z + dLen * 0.51);
+          win.position.set(x + wx * (w * 0.25), y + h * 0.55, z + dLen * 0.5 + 0.02);
           parent.add(win);
         }
       };
@@ -1332,38 +1554,36 @@ export function AetherWorldCanvas({
         withFlag = true
       ) => {
         const shaft = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(r * 0.9, r * 1.08, h, 10)),
+          trackGeo(new THREE.CylinderGeometry(r * 0.9, r * 1.06, h, 16)),
           matIvory
         );
         shaft.position.set(x, baseY + h * 0.5, z);
         shaft.castShadow = true;
+        shaft.receiveShadow = true;
         shaft.userData = { islandId };
-        addOutline(shaft, 1.035);
         parent.add(shaft);
         clickableMeshes.push(shaft);
 
-        // Warm glowing tower window
-        const win = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(r * 0.45, r * 0.85, 0.1)),
-          matGlow
+        const band = new THREE.Mesh(
+          trackGeo(new THREE.TorusGeometry(r * 0.96, 0.05, 8, 20)),
+          matWarmStone
         );
-        win.position.set(x, baseY + h * 0.65, z + r * 0.92);
+        band.rotation.x = Math.PI / 2;
+        band.position.set(x, baseY + h * 0.55, z);
+        parent.add(band);
+
+        const win = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(r * 0.36, r * 0.85, 0.08)),
+          matWindowGlow
+        );
+        win.position.set(x, baseY + h * 0.72, z + r * 0.92);
         parent.add(win);
 
-        addFairySpire(
-          parent,
-          x,
-          baseY + h,
-          z,
-          r * 1.02,
-          spireH,
-          roofMat,
-          withFlag
-        );
+        addSpireRoof(parent, x, baseY + h, z, r * 0.98, spireH, roofMat, withFlag);
       };
 
       // -----------------------------------------------------------------------
-      // 1. THE HOME (GRAND FAIRY-TALE ANIME CASTLE CITADEL + COURTYARD + TWIN WATERFALLS)
+      // 1. THE HOME (GRAND IVORY-GOLD TRAVERTINE CITADEL)
       // -----------------------------------------------------------------------
       const homeGroup = createIslandBase(
         'home',
@@ -1374,88 +1594,85 @@ export function AetherWorldCanvas({
         1.65
       );
 
-      // Stepped palace courtyard & terrace wall
       const homeTerrace = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(4.7, 5.2, 0.55, 16)),
+        trackGeo(new THREE.CylinderGeometry(4.7, 5.2, 0.58, 24)),
         matWarmStone
       );
-      homeTerrace.position.set(0, 0.65, -0.8);
+      homeTerrace.position.set(0, 0.66, -0.8);
       homeTerrace.receiveShadow = true;
+      homeTerrace.castShadow = true;
       homeTerrace.userData = { islandId: 'home' };
-      addOutline(homeTerrace, 1.018);
       homeGroup.add(homeTerrace);
       clickableMeshes.push(homeTerrace);
 
-      // Left & Right Palace Chateau Wings
-      addCastleWing(homeGroup, -2.15, 0.9, -1.1, 2.2, 2.1, 1.9, matCoralRoof, 'home');
-      addCastleWing(homeGroup, 2.15, 0.9, -1.1, 2.2, 2.1, 1.9, matCobaltRoof, 'home');
-      addCastleWing(homeGroup, 0, 0.9, -1.5, 2.8, 2.8, 2.4, matCobaltRoof, 'home');
+      addCastleWing(homeGroup, -2.15, 0.92, -1.1, 2.2, 2.1, 1.9, matChampagneRoof, 'home');
+      addCastleWing(homeGroup, 2.15, 0.92, -1.1, 2.2, 2.1, 1.9, matSlateRoof, 'home');
+      addCastleWing(homeGroup, 0, 0.92, -1.5, 2.8, 2.8, 2.4, matChampagneRoof, 'home');
 
-      // Grand Central Soaring Keep & Needle Spire (reaches high into the sky!)
-      addCastleTower(homeGroup, 0, 2.8, -1.8, 1.15, 3.2, 3.6, matCobaltRoof, 'home', true);
+      addCastleTower(homeGroup, 0, 2.8, -1.8, 1.15, 3.2, 3.6, matChampagneRoof, 'home', true);
+      addCastleTower(homeGroup, -1.55, 2.0, -2.1, 0.62, 2.6, 2.3, matChampagneRoof, 'home', true);
+      addCastleTower(homeGroup, 1.55, 2.0, -2.1, 0.66, 2.8, 2.4, matSlateRoof, 'home', true);
+      addCastleTower(homeGroup, -3.1, 0.92, -0.5, 0.58, 2.7, 1.9, matChampagneRoof, 'home', true);
+      addCastleTower(homeGroup, 3.1, 0.92, -0.5, 0.58, 2.9, 2.1, matSlateRoof, 'home', true);
+      addCastleTower(homeGroup, -2.55, 0.92, -2.7, 0.52, 2.4, 1.7, matChampagneRoof, 'home', false);
+      addCastleTower(homeGroup, 2.55, 0.92, -2.7, 0.52, 2.5, 1.8, matChampagneRoof, 'home', false);
+      addCastleTower(homeGroup, -1.3, 0.92, 0.6, 0.44, 2.0, 1.35, matSlateRoof, 'home', false);
+      addCastleTower(homeGroup, 1.3, 0.92, 0.6, 0.44, 2.0, 1.35, matChampagneRoof, 'home', false);
 
-      // Cluster of 8 varied flanking castle turrets of different heights (fairy-tale silhouette!)
-      addCastleTower(homeGroup, -1.55, 2.0, -2.1, 0.62, 2.6, 2.3, matCobaltRoof, 'home', true);
-      addCastleTower(homeGroup, 1.55, 2.0, -2.1, 0.66, 2.8, 2.4, matCobaltRoof, 'home', true);
-      addCastleTower(homeGroup, -3.1, 0.9, -0.5, 0.58, 2.7, 1.9, matCobaltRoof, 'home', true);
-      addCastleTower(homeGroup, 3.1, 0.9, -0.5, 0.58, 2.9, 2.1, matCobaltRoof, 'home', true);
-      addCastleTower(homeGroup, -2.55, 0.9, -2.7, 0.52, 2.4, 1.7, matCoralRoof, 'home', false);
-      addCastleTower(homeGroup, 2.55, 0.9, -2.7, 0.52, 2.5, 1.8, matCobaltRoof, 'home', false);
-      addCastleTower(homeGroup, -1.3, 0.9, 0.6, 0.44, 2.0, 1.35, matCobaltRoof, 'home', false);
-      addCastleTower(homeGroup, 1.3, 0.9, 0.6, 0.44, 2.0, 1.35, matCoralRoof, 'home', false);
-
-      // Front arched gatehouse portico & glowing golden doorway
+      // Arched gilded sanctuary gatehouse
       const entryArch = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.85, 0.16, 10, 24, Math.PI)),
+        trackGeo(new THREE.TorusGeometry(0.86, 0.14, 14, 32, Math.PI)),
         matGold
       );
-      entryArch.position.set(0, 1.45, 0.95);
-      addOutline(entryArch, 1.04);
+      entryArch.position.set(0, 1.48, 0.95);
       homeGroup.add(entryArch);
       const entryGlow = new THREE.Mesh(
-        trackGeo(new THREE.CircleGeometry(0.76, 20)),
-        matGlow
+        trackGeo(new THREE.CircleGeometry(0.76, 24)),
+        matWindowGlow
       );
-      entryGlow.position.set(0, 1.4, 0.92);
+      entryGlow.position.set(0, 1.42, 0.92);
       homeGroup.add(entryGlow);
+      addWarmPointLight(homeGroup, 0, 2.2, 1.8, '#FFD28A', 16);
 
-      // Front sanctuary circular fountain plaza
+      // Courtyard fountain pool with normal-mapped water
       const poolRim = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(1.75, 0.14, 8, 28)),
+        trackGeo(new THREE.TorusGeometry(1.75, 0.16, 12, 36)),
         matIvory
       );
       poolRim.rotation.x = Math.PI / 2;
       poolRim.position.set(0, 0.52, 3.6);
+      poolRim.receiveShadow = true;
       homeGroup.add(poolRim);
 
       const pool = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(1.68, 1.68, 0.14, 24)),
+        trackGeo(new THREE.CylinderGeometry(1.68, 1.68, 0.14, 32)),
         matWaterPool
       );
       pool.position.set(0, 0.48, 3.6);
       homeGroup.add(pool);
 
       const fountainSpire = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.18, 0.34, 0.95, 8)),
+        trackGeo(new THREE.CylinderGeometry(0.16, 0.34, 1.0, 12)),
         matGold
       );
-      fountainSpire.position.set(0, 0.95, 3.6);
+      fountainSpire.position.set(0, 0.96, 3.6);
+      fountainSpire.castShadow = true;
       homeGroup.add(fountainSpire);
 
-      addTree(homeGroup, -4.8, 0.42, -1.2, 1.3, matEmeraldFoliage);
-      addTree(homeGroup, 4.8, 0.42, -1.0, 1.25, matSakura);
-      addTree(homeGroup, -4.3, 0.42, 2.4, 1.1, matSpringFoliage);
-      addTree(homeGroup, 4.4, 0.42, 2.3, 1.05, matSakuraDeep);
-      addTree(homeGroup, -2.4, 0.42, 4.6, 0.95, matSakura);
+      addTree(homeGroup, -4.8, 0.44, -1.2, 1.28, matForestFoliage);
+      addTree(homeGroup, 4.8, 0.44, -1.0, 1.22, matBlossomPale);
+      addTree(homeGroup, -4.3, 0.44, 2.4, 1.08, matOliveFoliage);
+      addTree(homeGroup, 4.4, 0.44, 2.3, 1.04, matBlossomWarm);
+      addCypress(homeGroup, -2.5, 0.44, 4.5, 1.15);
+      addCypress(homeGroup, 2.5, 0.44, 4.5, 1.1);
       addLantern(homeGroup, -1.9, 0.44, 5.2);
       addLantern(homeGroup, 1.9, 0.44, 5.2);
-      addFlowerBeds(homeGroup, 6.8, 4.3, 56, 11);
-
-      addWaterfall(homeGroup, 2.5, 0.4, 6.1, 1.55, 8.8, 0.3, 10);
-      addWaterfall(homeGroup, -2.8, 0.4, 5.9, 1.35, 8.2, -0.35, 8);
+      addFlowerBeds(homeGroup, 6.8, 4.3, 60, 11);
+      addWaterfall(homeGroup, 2.5, 0.42, 6.1, 1.55, 9.2, 0.3, 6);
+      addWaterfall(homeGroup, -2.8, 0.42, 5.9, 1.35, 8.6, -0.35, 5);
 
       // -----------------------------------------------------------------------
-      // 2. THE KNOWLEDGE GARDEN (Grand Circular Ribbed Glass Conservatory Dome + Waterfall)
+      // 2. THE KNOWLEDGE GARDEN (Architectural Glass Conservatory & Gemstone Crystals)
       // -----------------------------------------------------------------------
       const gardenGroup = createIslandBase(
         'garden',
@@ -1467,28 +1684,25 @@ export function AetherWorldCanvas({
       );
 
       const gardenTerrace = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(3.2, 3.6, 0.48, 18)),
+        trackGeo(new THREE.CylinderGeometry(3.25, 3.65, 0.5, 24)),
         matIvory
       );
       gardenTerrace.position.set(0, 0.62, -0.3);
       gardenTerrace.receiveShadow = true;
-      addOutline(gardenTerrace, 1.02);
       gardenGroup.add(gardenTerrace);
 
-      // Large Glass Conservatory Rotunda
       const consBase = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(2.65, 2.8, 1.15, 16)),
+        trackGeo(new THREE.CylinderGeometry(2.65, 2.8, 1.18, 24)),
         matGlass
       );
       consBase.position.set(0, 1.4, -0.3);
       consBase.userData = { islandId: 'garden' };
-      addOutline(consBase, 1.02);
       gardenGroup.add(consBase);
       clickableMeshes.push(consBase);
 
       const consDome = new THREE.Mesh(
         trackGeo(
-          new THREE.SphereGeometry(2.65, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2)
+          new THREE.SphereGeometry(2.65, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2)
         ),
         matGlass
       );
@@ -1497,54 +1711,50 @@ export function AetherWorldCanvas({
       gardenGroup.add(consDome);
       clickableMeshes.push(consDome);
 
-      // Gold structural ribs over conservatory
       const consRibGeo = trackGeo(
-        new THREE.TorusGeometry(2.7, 0.08, 8, 36, Math.PI)
+        new THREE.TorusGeometry(2.69, 0.065, 10, 44, Math.PI)
       );
-      for (let a = 0; a < 4; a++) {
+      for (let a = 0; a < 6; a++) {
         const rib = new THREE.Mesh(consRibGeo, matGold);
         rib.position.set(0, 1.95, -0.3);
-        rib.rotation.y = (a / 4) * Math.PI;
+        rib.rotation.y = (a / 6) * Math.PI;
         gardenGroup.add(rib);
       }
       const consRing = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(2.72, 0.1, 8, 32)),
+        trackGeo(new THREE.TorusGeometry(2.72, 0.09, 10, 40)),
         matGold
       );
       consRing.rotation.x = Math.PI / 2;
       consRing.position.set(0, 1.95, -0.3);
       gardenGroup.add(consRing);
 
-      addFairySpire(gardenGroup, 0, 4.45, -0.3, 0.52, 1.05, matCobaltRoof, true);
-
-      // Lush indoor tree visible inside glass conservatory
-      addTree(gardenGroup, 0, 0.85, -0.3, 1.1, matEmeraldFoliage);
-
-      addTree(gardenGroup, -3.5, 0.45, -1.7, 1.25, matSakura);
-      addTree(gardenGroup, 3.6, 0.45, -1.3, 1.2, matEmeraldFoliage);
-      addTree(gardenGroup, -2.9, 0.45, 2.4, 1.05, matSakuraDeep);
-      addTree(gardenGroup, 3.0, 0.45, 2.2, 1.05, matSpringFoliage);
+      addSpireRoof(gardenGroup, 0, 4.48, -0.3, 0.5, 1.0, matChampagneRoof, true);
+      addTree(gardenGroup, 0, 0.85, -0.3, 1.12, matForestFoliage);
+      addTree(gardenGroup, -3.5, 0.45, -1.7, 1.24, matBlossomPale);
+      addTree(gardenGroup, 3.6, 0.45, -1.3, 1.18, matOliveFoliage);
+      addCypress(gardenGroup, -3.1, 0.45, 2.3, 1.05);
+      addCypress(gardenGroup, 3.1, 0.45, 2.2, 1.05);
       addLantern(gardenGroup, -1.3, 0.45, 3.3);
       addLantern(gardenGroup, 1.3, 0.45, 3.3);
-      addFlowerBeds(gardenGroup, 4.9, 3.3, 46, 29);
-      addWaterfall(gardenGroup, 1.6, 0.4, 4.7, 1.35, 7.6, 0.35, 9);
+      addFlowerBeds(gardenGroup, 4.9, 3.3, 52, 29);
+      addWaterfall(gardenGroup, 1.6, 0.4, 4.7, 1.35, 8.0, 0.35, 5);
 
-      // 8 Orbiting Jewel Mana Crystals
+      // 8 Orbiting Faceted Gemstone Skill Crystals
       const skillCrystalGeo = trackGeo(new THREE.OctahedronGeometry(0.36, 0));
-      const skillRingGeo = trackGeo(new THREE.TorusGeometry(0.52, 0.04, 8, 24));
+      const skillRingGeo = trackGeo(new THREE.TorusGeometry(0.52, 0.032, 10, 28));
       const jewelColors = [
-        '#2A62C4',
-        '#2DC4D6',
-        '#FF6FB5',
-        '#FFD166',
-        '#A87FFB',
-        '#43B877',
-        '#FF7A59',
-        '#4CA6EB',
+        '#3D74B8',
+        '#3A9FB0',
+        '#C9869E',
+        '#CFA658',
+        '#8A79B8',
+        '#4C946B',
+        '#C47D64',
+        '#4B8FBE',
       ];
       for (let i = 0; i < 8; i++) {
         const angle = (i / 8) * Math.PI * 2;
-        const r = 3.95;
+        const r = 4.0;
         const crystalGroup = new THREE.Group();
         crystalGroup.position.set(
           Math.cos(angle) * r,
@@ -1552,17 +1762,21 @@ export function AetherWorldCanvas({
           Math.sin(angle) * r
         );
         const jewelMat = trackMat(
-          new THREE.MeshToonMaterial({
+          new THREE.MeshPhysicalMaterial({
             color: jewelColors[i],
             emissive: jewelColors[i],
-            emissiveIntensity: 0.35,
-            gradientMap: toon3,
+            emissiveIntensity: 0.28,
+            roughness: 0.08,
+            metalness: 0.12,
+            clearcoat: 1.0,
+            transparent: true,
+            opacity: 0.9,
+            envMapIntensity: 1.6,
           })
         );
         const crystal = new THREE.Mesh(skillCrystalGeo, jewelMat);
         crystal.castShadow = true;
         crystal.userData = { islandId: 'garden', skillIndex: i };
-        addOutline(crystal, 1.06);
         const ring = new THREE.Mesh(skillRingGeo, matGold);
         ring.rotation.x = Math.PI / 3;
         crystalGroup.add(crystal, ring);
@@ -1572,16 +1786,17 @@ export function AetherWorldCanvas({
         floatingOrbs.push({
           mesh: crystalGroup,
           baseY: crystalGroup.position.y,
-          speed: 1.6,
+          speed: 1.5,
           phase: i * 0.8,
           orbitAngle: angle,
           orbitRadius: r,
           parentGroup: gardenGroup,
+          skillIndex: i,
         });
       }
 
       // -----------------------------------------------------------------------
-      // 3. THE PROJECT GALLERY (Crystal Cathedral Castle + Cobalt Spires + Waterfall)
+      // 3. THE PROJECT GALLERY (Crystal Museum Pavilion)
       // -----------------------------------------------------------------------
       const galleryGroup = createIslandBase(
         'gallery',
@@ -1593,51 +1808,48 @@ export function AetherWorldCanvas({
       );
 
       const galPlinth = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(3.45, 3.8, 0.4, 16)),
+        trackGeo(new THREE.CylinderGeometry(3.45, 3.8, 0.44, 24)),
         matIvory
       );
       galPlinth.position.set(0, 0.6, 0);
-      addOutline(galPlinth, 1.02);
+      galPlinth.receiveShadow = true;
       galleryGroup.add(galPlinth);
 
       const glassCyl = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(2.55, 2.7, 1.85, 14)),
+        trackGeo(new THREE.CylinderGeometry(2.55, 2.7, 1.88, 24)),
         matGlass
       );
-      glassCyl.position.set(0, 1.7, 0);
+      glassCyl.position.set(0, 1.72, 0);
       glassCyl.userData = { islandId: 'gallery' };
-      addOutline(glassCyl, 1.02);
       galleryGroup.add(glassCyl);
       clickableMeshes.push(glassCyl);
 
       const glassDome = new THREE.Mesh(
         trackGeo(
-          new THREE.SphereGeometry(2.55, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2)
+          new THREE.SphereGeometry(2.55, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2)
         ),
         matGlass
       );
-      glassDome.position.set(0, 2.6, 0);
+      glassDome.position.set(0, 2.64, 0);
       glassDome.userData = { islandId: 'gallery' };
       galleryGroup.add(glassDome);
       clickableMeshes.push(glassDome);
 
       const galArchGeo = trackGeo(
-        new THREE.TorusGeometry(2.62, 0.09, 10, 40, Math.PI)
+        new THREE.TorusGeometry(2.61, 0.075, 12, 44, Math.PI)
       );
-      for (let a = 0; a < 4; a++) {
+      for (let a = 0; a < 6; a++) {
         const archRib = new THREE.Mesh(galArchGeo, matGold);
-        archRib.position.set(0, 2.6, 0);
-        archRib.rotation.y = (a / 4) * Math.PI;
+        archRib.position.set(0, 2.64, 0);
+        archRib.rotation.y = (a / 6) * Math.PI;
         galleryGroup.add(archRib);
       }
 
-      addFairySpire(galleryGroup, 0, 5.05, 0, 0.5, 1.35, matCobaltRoof, true);
-
-      // 4 Tall Flanking Castle Turrets around Crystal Cathedral
-      addCastleTower(galleryGroup, -2.6, 0.7, -2.1, 0.48, 2.4, 1.65, matCobaltRoof, 'gallery', true);
-      addCastleTower(galleryGroup, 2.6, 0.7, -2.1, 0.48, 2.4, 1.65, matCobaltRoof, 'gallery', true);
-      addCastleTower(galleryGroup, -2.6, 0.7, 2.1, 0.42, 2.0, 1.35, matCoralRoof, 'gallery', false);
-      addCastleTower(galleryGroup, 2.6, 0.7, 2.1, 0.42, 2.0, 1.35, matCoralRoof, 'gallery', false);
+      addSpireRoof(galleryGroup, 0, 5.1, 0, 0.48, 1.32, matSlateRoof, true);
+      addCastleTower(galleryGroup, -2.6, 0.72, -2.1, 0.48, 2.4, 1.65, matSlateRoof, 'gallery', true);
+      addCastleTower(galleryGroup, 2.6, 0.72, -2.1, 0.48, 2.4, 1.65, matChampagneRoof, 'gallery', true);
+      addCastleTower(galleryGroup, -2.6, 0.72, 2.1, 0.42, 2.0, 1.35, matChampagneRoof, 'gallery', false);
+      addCastleTower(galleryGroup, 2.6, 0.72, 2.1, 0.42, 2.0, 1.35, matSlateRoof, 'gallery', false);
 
       const centerPrism = new THREE.Mesh(
         trackGeo(new THREE.IcosahedronGeometry(0.75, 0)),
@@ -1645,38 +1857,38 @@ export function AetherWorldCanvas({
       );
       centerPrism.position.set(0, 2.45, 0);
       galleryGroup.add(centerPrism);
+      addWarmPointLight(galleryGroup, 0, 2.4, 0, '#CBE9FA', 12);
       floatingOrbs.push({
         mesh: centerPrism,
         baseY: 2.45,
-        speed: 1.4,
+        speed: 1.3,
         phase: 0.2,
       });
 
-      const holoGeo = trackGeo(new THREE.BoxGeometry(0.62, 0.92, 0.1));
+      const holoGeo = trackGeo(new THREE.BoxGeometry(0.62, 0.9, 0.08));
       for (let p = 0; p < 4; p++) {
         const ang = (p / 4) * Math.PI * 2 + 0.4;
         const holo = new THREE.Mesh(
           holoGeo,
-          p % 2 === 0 ? matGlow : matWaterPool
+          p % 2 === 0 ? matGold : matGlass
         );
         holo.position.set(Math.cos(ang) * 1.65, 1.82, Math.sin(ang) * 1.65);
         holo.lookAt(0, 1.82, 0);
-        addOutline(holo, 1.04);
         galleryGroup.add(holo);
         floatingOrbs.push({
           mesh: holo,
           baseY: 1.82,
-          speed: 1.3,
+          speed: 1.2,
           phase: p * 1.4,
         });
       }
-      addTree(galleryGroup, -4.0, 0.45, 0.5, 1.05, matEmeraldFoliage);
-      addTree(galleryGroup, 4.0, 0.45, 0.5, 1.05, matSakura);
-      addFlowerBeds(galleryGroup, 4.8, 3.4, 38, 43);
-      addWaterfall(galleryGroup, -1.8, 0.4, 4.4, 1.25, 7.2, -0.35, 8);
+      addTree(galleryGroup, -4.0, 0.45, 0.5, 1.04, matForestFoliage);
+      addTree(galleryGroup, 4.0, 0.45, 0.5, 1.04, matBlossomPale);
+      addFlowerBeds(galleryGroup, 4.8, 3.4, 42, 43);
+      addWaterfall(galleryGroup, -1.8, 0.4, 4.4, 1.25, 7.6, -0.35, 5);
 
       // -----------------------------------------------------------------------
-      // 4. THE HALL OF ACHIEVEMENTS (Golden Temple Colonnade + Giant Trophy Cup + Waterfall)
+      // 4. THE HALL OF ACHIEVEMENTS (Grand Marble Colonnade)
       // -----------------------------------------------------------------------
       const achGroup = createIslandBase(
         'achievements',
@@ -1688,29 +1900,30 @@ export function AetherWorldCanvas({
       );
 
       const achStep1 = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(3.25, 3.6, 0.3, 18)),
+        trackGeo(new THREE.CylinderGeometry(3.25, 3.6, 0.3, 28)),
         matIvory
       );
       achStep1.position.set(0, 0.55, 0);
-      addOutline(achStep1, 1.02);
+      achStep1.receiveShadow = true;
       achGroup.add(achStep1);
 
       const achStep2 = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(2.85, 3.05, 0.28, 18)),
+        trackGeo(new THREE.CylinderGeometry(2.85, 3.05, 0.28, 28)),
         matWarmStone
       );
       achStep2.position.set(0, 0.82, 0);
+      achStep2.receiveShadow = true;
       achGroup.add(achStep2);
 
-      const colGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.27, 2.6, 12));
-      const capGeo = trackGeo(new THREE.CylinderGeometry(0.34, 0.24, 0.22, 12));
-      const bannerGeo = trackGeo(new THREE.PlaneGeometry(0.45, 1.25));
-      for (let c = 0; c < 8; c++) {
-        const ang = (c / 8) * Math.PI * 2;
-        const col = new THREE.Mesh(colGeo, matGold);
+      const colGeo = trackGeo(new THREE.CylinderGeometry(0.2, 0.25, 2.6, 16));
+      const capGeo = trackGeo(new THREE.CylinderGeometry(0.32, 0.22, 0.22, 16));
+      const bannerGeo = trackGeo(new THREE.PlaneGeometry(0.42, 1.22));
+      for (let c = 0; c < 10; c++) {
+        const ang = (c / 10) * Math.PI * 2;
+        const col = new THREE.Mesh(colGeo, matIvory);
         col.position.set(Math.cos(ang) * 2.4, 2.2, Math.sin(ang) * 2.4);
         col.castShadow = true;
-        addOutline(col, 1.04);
+        col.receiveShadow = true;
         achGroup.add(col);
 
         const cap = new THREE.Mesh(capGeo, matGold);
@@ -1718,10 +1931,10 @@ export function AetherWorldCanvas({
         achGroup.add(cap);
 
         if (c % 2 === 0) {
-          const bAng = ang + Math.PI / 8;
+          const bAng = ang + Math.PI / 10;
           const banner = new THREE.Mesh(
             bannerGeo,
-            c % 4 === 0 ? matBannerCrimson : matBannerCobalt
+            c % 4 === 0 ? matBannerBurgundy : matBannerSlate
           );
           banner.position.set(
             Math.cos(bAng) * 2.38,
@@ -1734,52 +1947,52 @@ export function AetherWorldCanvas({
       }
 
       const achEntablature = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(2.4, 0.25, 10, 32)),
-        matGold
+        trackGeo(new THREE.TorusGeometry(2.4, 0.24, 14, 40)),
+        matIvory
       );
       achEntablature.rotation.x = Math.PI / 2;
       achEntablature.position.set(0, 3.7, 0);
+      achEntablature.castShadow = true;
       achEntablature.userData = { islandId: 'achievements' };
-      addOutline(achEntablature, 1.025);
       achGroup.add(achEntablature);
       clickableMeshes.push(achEntablature);
 
-      addFairySpire(achGroup, 0, 3.8, -2.1, 0.55, 1.2, matGold, true);
+      addSpireRoof(achGroup, 0, 3.82, -2.1, 0.52, 1.15, matChampagneRoof, true);
 
-      // Sculpted Giant Golden Trophy Chalice in center
+      // Center gilded trophy chalice
       const achPedestal = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.55, 0.78, 0.85, 10)),
+        trackGeo(new THREE.CylinderGeometry(0.55, 0.78, 0.85, 16)),
         matIvory
       );
       achPedestal.position.set(0, 1.32, 0);
-      addOutline(achPedestal, 1.03);
+      achPedestal.castShadow = true;
       achGroup.add(achPedestal);
 
       const trophyGroup = new THREE.Group();
       trophyGroup.position.set(0, 2.3, 0);
       const cupStem = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.16, 0.32, 0.55, 10)),
+        trackGeo(new THREE.CylinderGeometry(0.16, 0.32, 0.55, 14)),
         matGold
       );
       cupStem.position.y = -0.3;
       const cupBowl = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.7, 0.25, 0.85, 14)),
+        trackGeo(new THREE.CylinderGeometry(0.68, 0.24, 0.85, 20)),
         matGold
       );
       cupBowl.position.y = 0.25;
-      addOutline(cupBowl, 1.04);
+      cupBowl.castShadow = true;
       const handleGeo = trackGeo(
-        new THREE.TorusGeometry(0.32, 0.06, 8, 16, Math.PI)
+        new THREE.TorusGeometry(0.32, 0.055, 10, 20, Math.PI)
       );
       const hLeft = new THREE.Mesh(handleGeo, matGold);
       hLeft.rotation.z = Math.PI / 2;
-      hLeft.position.set(-0.55, 0.35, 0);
+      hLeft.position.set(-0.54, 0.35, 0);
       const hRight = new THREE.Mesh(handleGeo, matGold);
       hRight.rotation.z = -Math.PI / 2;
-      hRight.position.set(0.55, 0.35, 0);
+      hRight.position.set(0.54, 0.35, 0);
       const trophyStar = new THREE.Mesh(
-        trackGeo(new THREE.OctahedronGeometry(0.28, 0)),
-        matGlow
+        trackGeo(new THREE.OctahedronGeometry(0.24, 0)),
+        matWindowGlow
       );
       trophyStar.position.y = 0.95;
       trophyGroup.add(cupStem, cupBowl, hLeft, hRight, trophyStar);
@@ -1787,20 +2000,20 @@ export function AetherWorldCanvas({
       floatingOrbs.push({
         mesh: trophyGroup,
         baseY: 2.3,
-        speed: 1.5,
+        speed: 1.4,
         phase: 0.5,
       });
 
-      addTree(achGroup, -3.7, 0.45, -1.6, 1.05, matEmeraldFoliage);
-      addTree(achGroup, 3.7, 0.45, -1.4, 1.1, matSakura);
-      addTree(achGroup, 3.5, 0.45, 2.1, 0.95, matSakuraDeep);
+      addTree(achGroup, -3.7, 0.45, -1.6, 1.05, matForestFoliage);
+      addTree(achGroup, 3.7, 0.45, -1.4, 1.1, matBlossomPale);
+      addCypress(achGroup, 3.4, 0.45, 2.2, 1.05);
       addLantern(achGroup, -3.0, 0.45, 2.3);
       addLantern(achGroup, 3.0, 0.45, 2.3);
-      addFlowerBeds(achGroup, 4.6, 3.1, 40, 57);
-      addWaterfall(achGroup, -1.2, 0.4, 4.4, 1.3, 6.8, -0.25, 8);
+      addFlowerBeds(achGroup, 4.6, 3.1, 44, 57);
+      addWaterfall(achGroup, -1.2, 0.4, 4.4, 1.3, 7.2, -0.25, 5);
 
       // -----------------------------------------------------------------------
-      // 5. THE LIBRARY (Amber-Lit 2-Story Rotunda + Cobalt Observatory Dome + Waterfall)
+      // 5. THE LIBRARY (Warm Limestone Observatory Rotunda)
       // -----------------------------------------------------------------------
       const libGroup = createIslandBase(
         'library',
@@ -1812,37 +2025,37 @@ export function AetherWorldCanvas({
       );
 
       const libPlinth = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(2.95, 3.25, 0.35, 16)),
+        trackGeo(new THREE.CylinderGeometry(2.95, 3.25, 0.38, 24)),
         matWarmStone
       );
       libPlinth.position.set(0, 0.6, 0);
-      addOutline(libPlinth, 1.02);
+      libPlinth.receiveShadow = true;
       libGroup.add(libPlinth);
 
       const libTier1 = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(2.35, 2.55, 1.55, 14)),
+        trackGeo(new THREE.CylinderGeometry(2.35, 2.55, 1.55, 24)),
         matIvory
       );
       libTier1.position.set(0, 1.48, 0);
       libTier1.castShadow = true;
+      libTier1.receiveShadow = true;
       libTier1.userData = { islandId: 'library' };
-      addOutline(libTier1, 1.025);
       libGroup.add(libTier1);
       clickableMeshes.push(libTier1);
 
-      for (let lw = 0; lw < 8; lw++) {
-        const ang = (lw / 8) * Math.PI * 2;
+      for (let lw = 0; lw < 10; lw++) {
+        const ang = (lw / 10) * Math.PI * 2;
         const win1 = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(0.32, 0.78, 0.14)),
-          matGlow
+          trackGeo(new THREE.BoxGeometry(0.28, 0.78, 0.12)),
+          matWindowGlow
         );
         win1.position.set(Math.cos(ang) * 2.42, 1.48, Math.sin(ang) * 2.42);
         win1.lookAt(0, 1.48, 0);
         libGroup.add(win1);
 
         const win2 = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(0.24, 0.56, 0.14)),
-          matGlow
+          trackGeo(new THREE.BoxGeometry(0.22, 0.56, 0.12)),
+          matWindowGlow
         );
         win2.position.set(Math.cos(ang) * 1.68, 2.85, Math.sin(ang) * 1.68);
         win2.lookAt(0, 2.85, 0);
@@ -1850,7 +2063,7 @@ export function AetherWorldCanvas({
       }
 
       const libBalcony = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(2.4, 0.11, 8, 28)),
+        trackGeo(new THREE.TorusGeometry(2.4, 0.11, 10, 36)),
         matGold
       );
       libBalcony.rotation.x = Math.PI / 2;
@@ -1858,55 +2071,54 @@ export function AetherWorldCanvas({
       libGroup.add(libBalcony);
 
       const libTier2 = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(1.58, 1.8, 1.38, 14)),
+        trackGeo(new THREE.CylinderGeometry(1.58, 1.8, 1.38, 24)),
         matWarmStone
       );
       libTier2.position.set(0, 2.9, 0);
       libTier2.castShadow = true;
       libTier2.userData = { islandId: 'library' };
-      addOutline(libTier2, 1.03);
       libGroup.add(libTier2);
       clickableMeshes.push(libTier2);
 
       const libDome = new THREE.Mesh(
         trackGeo(
-          new THREE.SphereGeometry(1.6, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2)
+          new THREE.SphereGeometry(1.6, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2)
         ),
-        matCobaltRoof
+        matSlateRoof
       );
       libDome.position.set(0, 3.55, 0);
-      addOutline(libDome, 1.03);
+      libDome.castShadow = true;
       libGroup.add(libDome);
 
-      addFairySpire(libGroup, 0, 4.95, 0, 0.42, 1.25, matGold, true);
+      addSpireRoof(libGroup, 0, 4.95, 0, 0.42, 1.25, matGold, true);
+      addWarmPointLight(libGroup, 0, 2.5, 2.2, '#FFCA7A', 13);
 
       for (let ln = 0; ln < 6; ln++) {
         const ang = (ln / 6) * Math.PI * 2;
         const lantern = new THREE.Mesh(
-          trackGeo(new THREE.OctahedronGeometry(0.22, 0)),
-          matGlow
+          trackGeo(new THREE.SphereGeometry(0.16, 10, 10)),
+          matWindowGlow
         );
         lantern.position.set(
           Math.cos(ang) * 3.15,
           2.65 + (ln % 2) * 0.5,
           Math.sin(ang) * 3.15
         );
-        addOutline(lantern, 1.07);
         libGroup.add(lantern);
         floatingOrbs.push({
           mesh: lantern,
           baseY: lantern.position.y,
-          speed: 1.7,
+          speed: 1.5,
           phase: ln * 1.1,
         });
       }
-      addTree(libGroup, -3.5, 0.45, -1.8, 1.1, matSakura);
-      addTree(libGroup, 3.5, 0.45, -1.6, 1.05, matEmeraldFoliage);
-      addFlowerBeds(libGroup, 4.5, 3.0, 36, 71);
-      addWaterfall(libGroup, 1.1, 0.4, 4.2, 1.3, 6.8, 0.25, 8);
+      addTree(libGroup, -3.5, 0.45, -1.8, 1.1, matBlossomPale);
+      addTree(libGroup, 3.5, 0.45, -1.6, 1.05, matForestFoliage);
+      addFlowerBeds(libGroup, 4.5, 3.0, 38, 71);
+      addWaterfall(libGroup, 1.1, 0.4, 4.2, 1.3, 7.2, 0.25, 5);
 
       // -----------------------------------------------------------------------
-      // 6. THE CONTACT PORTAL (Twin-Tower Temple + Swirling Turquoise Portal + Waterfall)
+      // 6. THE CONTACT PORTAL (Twin-Tower Temple Gateway)
       // -----------------------------------------------------------------------
       const portalGroup = createIslandBase(
         'contact',
@@ -1918,68 +2130,67 @@ export function AetherWorldCanvas({
       );
 
       const portalDais1 = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(3.2, 3.55, 0.34, 20)),
+        trackGeo(new THREE.CylinderGeometry(3.2, 3.55, 0.34, 28)),
         matWarmStone
       );
       portalDais1.position.set(0, 0.55, 0);
-      addOutline(portalDais1, 1.02);
+      portalDais1.receiveShadow = true;
       portalGroup.add(portalDais1);
 
       const portalDais2 = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(2.6, 2.85, 0.28, 20)),
+        trackGeo(new THREE.CylinderGeometry(2.6, 2.85, 0.28, 28)),
         matIvory
       );
       portalDais2.position.set(0, 0.84, 0);
+      portalDais2.receiveShadow = true;
       portalGroup.add(portalDais2);
 
       const arch = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(2.05, 0.24, 14, 40, Math.PI)),
+        trackGeo(new THREE.TorusGeometry(2.05, 0.24, 18, 48, Math.PI)),
         matGold
       );
       arch.position.set(0, 2.18, 0);
       arch.castShadow = true;
       arch.userData = { islandId: 'contact' };
-      addOutline(arch, 1.035);
       portalGroup.add(arch);
       clickableMeshes.push(arch);
 
       const innerArch = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(1.72, 0.09, 10, 36, Math.PI)),
-        matGlow
+        trackGeo(new THREE.TorusGeometry(1.72, 0.08, 12, 40, Math.PI)),
+        matIvory
       );
       innerArch.position.set(0, 2.18, 0);
       portalGroup.add(innerArch);
 
-      // Flanking Twin Cobalt-Domed Temple Towers
-      addCastleTower(portalGroup, -2.25, 0.9, 0, 0.56, 2.0, 1.45, matCobaltRoof, 'contact', true);
-      addCastleTower(portalGroup, 2.25, 0.9, 0, 0.56, 2.0, 1.45, matCobaltRoof, 'contact', true);
+      addCastleTower(portalGroup, -2.25, 0.9, 0, 0.56, 2.0, 1.45, matChampagneRoof, 'contact', true);
+      addCastleTower(portalGroup, 2.25, 0.9, 0, 0.56, 2.0, 1.45, matChampagneRoof, 'contact', true);
 
       const portalCrown = new THREE.Mesh(
-        trackGeo(new THREE.OctahedronGeometry(0.36, 0)),
-        matGlow
+        trackGeo(new THREE.OctahedronGeometry(0.32, 0)),
+        matWindowGlow
       );
       portalCrown.position.set(0, 4.6, 0);
-      addOutline(portalCrown, 1.06);
       portalGroup.add(portalCrown);
 
       const portalVeil = new THREE.Mesh(
-        trackGeo(new THREE.CircleGeometry(1.72, 32)),
+        trackGeo(new THREE.CircleGeometry(1.72, 36)),
         portalShaderMat
       );
       portalVeil.position.set(0, 2.18, 0);
       portalVeil.userData = { islandId: 'contact' };
       portalGroup.add(portalVeil);
       clickableMeshes.push(portalVeil);
+      addWarmPointLight(portalGroup, 0, 2.3, 1.5, '#DDF0FF', 14);
 
-      addTree(portalGroup, -3.7, 0.45, -1.4, 1.1, matSakura);
-      addTree(portalGroup, 3.7, 0.45, -1.4, 1.1, matEmeraldFoliage);
+      addTree(portalGroup, -3.7, 0.45, -1.4, 1.1, matBlossomPale);
+      addTree(portalGroup, 3.7, 0.45, -1.4, 1.1, matForestFoliage);
       addLantern(portalGroup, -3.0, 0.45, 1.9);
       addLantern(portalGroup, 3.0, 0.45, 1.9);
-      addFlowerBeds(portalGroup, 4.6, 3.0, 36, 89);
-      addWaterfall(portalGroup, 0.0, 0.4, 4.4, 1.4, 7.6, 0, 9);
+      addFlowerBeds(portalGroup, 4.6, 3.0, 40, 89);
+      addWaterfall(portalGroup, 0.0, 0.4, 4.4, 1.4, 8.0, 0, 5);
 
       // -----------------------------------------------------------------------
-      // ORNATE ARCHED STONE VIADUCT BRIDGES WITH SUPPORTING ARCHES & RAILS
+      // ARCHITECTURAL STONE VIADUCT BRIDGES WITH BALUSTRADES & LANTERNS
       // -----------------------------------------------------------------------
       const createViaductBridge = (
         p1: [number, number, number],
@@ -1988,49 +2199,66 @@ export function AetherWorldCanvas({
         const v1 = new THREE.Vector3(p1[0], p1[1] + 0.45, p1[2]);
         const v2 = new THREE.Vector3(p2[0], p2[1] + 0.45, p2[2]);
         const dir = v2.clone().sub(v1).normalize();
-        const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.38);
+        const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.42);
 
         const mid = v1.clone().add(v2).multiplyScalar(0.5);
-        mid.y += 1.5;
+        mid.y += 1.45;
         const curve = new THREE.QuadraticBezierCurve3(v1, mid, v2);
 
         const deck = new THREE.Mesh(
-          trackGeo(new THREE.TubeGeometry(curve, 24, 0.42, 8, false)),
+          trackGeo(new THREE.TubeGeometry(curve, 28, 0.44, 8, false)),
           matIvory
         );
         deck.scale.set(1, 0.34, 1);
         deck.castShadow = true;
         deck.receiveShadow = true;
-        addOutline(deck, 1.028);
         scene.add(deck);
 
-        // Supporting underside masonry arch rib
         const underMid = mid.clone();
-        underMid.y += 0.95;
+        underMid.y += 0.92;
         const underCurve = new THREE.QuadraticBezierCurve3(
-          v1.clone().add(new THREE.Vector3(0, -1.2, 0)),
+          v1.clone().add(new THREE.Vector3(0, -1.25, 0)),
           underMid,
-          v2.clone().add(new THREE.Vector3(0, -1.2, 0))
+          v2.clone().add(new THREE.Vector3(0, -1.25, 0))
         );
         const archSupport = new THREE.Mesh(
-          trackGeo(new THREE.TubeGeometry(underCurve, 20, 0.22, 6, false)),
+          trackGeo(new THREE.TubeGeometry(underCurve, 24, 0.22, 8, false)),
           matWarmStone
         );
-        addOutline(archSupport, 1.03);
+        archSupport.castShadow = true;
         scene.add(archSupport);
 
         [-1, 1].forEach((side) => {
           const offset = perp.clone().multiplyScalar(side);
           const railCurve = new THREE.QuadraticBezierCurve3(
-            v1.clone().add(offset).add(new THREE.Vector3(0, 0.28, 0)),
-            mid.clone().add(offset).add(new THREE.Vector3(0, 0.28, 0)),
-            v2.clone().add(offset).add(new THREE.Vector3(0, 0.28, 0))
+            v1.clone().add(offset).add(new THREE.Vector3(0, 0.3, 0)),
+            mid.clone().add(offset).add(new THREE.Vector3(0, 0.3, 0)),
+            v2.clone().add(offset).add(new THREE.Vector3(0, 0.3, 0))
           );
           const rail = new THREE.Mesh(
-            trackGeo(new THREE.TubeGeometry(railCurve, 24, 0.06, 6, false)),
+            trackGeo(new THREE.TubeGeometry(railCurve, 28, 0.06, 8, false)),
             matGold
           );
           scene.add(rail);
+
+          // Mid-span stone balusters & glowing lantern posts
+          [0.25, 0.5, 0.75].forEach((t) => {
+            const pt = railCurve.getPoint(t);
+            const post = new THREE.Mesh(
+              trackGeo(new THREE.CylinderGeometry(0.05, 0.06, 0.38, 6)),
+              matIvory
+            );
+            post.position.set(pt.x, pt.y - 0.12, pt.z);
+            scene.add(post);
+            if (t === 0.5) {
+              const orb = new THREE.Mesh(
+                trackGeo(new THREE.SphereGeometry(0.08, 8, 8)),
+                matWindowGlow
+              );
+              orb.position.set(pt.x, pt.y + 0.14, pt.z);
+              scene.add(orb);
+            }
+          });
         });
       };
 
@@ -2042,34 +2270,29 @@ export function AetherWorldCanvas({
       createViaductBridge([-12.5, 2.2, -5.0], [-14.2, 0.4, 2.8]);
 
       // -----------------------------------------------------------------------
-      // DISTANT ANIME FLOATING CASTLE ISLANDS (Rich Layered Depth)
+      // DISTANT FLOATING CITADELS (Layered Atmospheric Depth)
       // -----------------------------------------------------------------------
       [
-        { pos: [-38, 6, -34], r: 4.5, h: 7.2, wf: true },
-        { pos: [36, 7, -30], r: 5.2, h: 8.2, wf: true },
-        { pos: [26, 4, 4], r: 4.0, h: 6.2, wf: true },
-        { pos: [-44, 1, 15], r: 3.8, h: 5.5, wf: false },
-        { pos: [42, 1, 18], r: 4.2, h: 6.0, wf: true },
-        { pos: [4, 8, -50], r: 5.8, h: 9.0, wf: true },
-        { pos: [-24, 9, -46], r: 3.4, h: 5.2, wf: false },
-        { pos: [25, 8, -46], r: 3.6, h: 5.6, wf: false },
+        { pos: [-38, 6, -36], r: 4.5, h: 7.4, wf: true },
+        { pos: [38, 7, -32], r: 5.2, h: 8.4, wf: true },
+        { pos: [28, 4, 4], r: 4.0, h: 6.2, wf: true },
+        { pos: [-45, 1, 15], r: 3.8, h: 5.6, wf: false },
+        { pos: [44, 1, 18], r: 4.2, h: 6.0, wf: true },
+        { pos: [4, 8, -54], r: 5.8, h: 9.2, wf: true },
       ].forEach((dIsl, idx) => {
         const dg = new THREE.Group();
         dg.position.set(dIsl.pos[0], dIsl.pos[1], dIsl.pos[2]);
         const dTop = new THREE.Mesh(
           sculptOrganicIslandTop(
-            trackGeo(
-              new THREE.CylinderGeometry(dIsl.r, dIsl.r * 0.88, 0.8, 14, 1)
-            ),
+            trackGeo(new THREE.CylinderGeometry(dIsl.r, dIsl.r * 0.88, 0.8, 16, 1)),
             idx * 2.1,
             dIsl.r
           ),
           matGrass
         );
-        addOutline(dTop, 1.02);
         const dRock = new THREE.Mesh(
           sculptCraggyConeGeometry(
-            trackGeo(new THREE.ConeGeometry(dIsl.r * 0.88, dIsl.h, 10, 3)),
+            trackGeo(new THREE.ConeGeometry(dIsl.r * 0.88, dIsl.h, 12, 4)),
             idx * 3.7,
             dIsl.r
           ),
@@ -2077,94 +2300,138 @@ export function AetherWorldCanvas({
         );
         dRock.rotation.x = Math.PI;
         dRock.position.y = -(dIsl.h * 0.5 + 0.35);
-        addOutline(dRock, 1.024);
         const dTower = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.7, 1.0, 2.9, 8)),
+          trackGeo(new THREE.CylinderGeometry(0.7, 1.0, 2.9, 12)),
           matIvory
         );
         dTower.position.y = 1.65;
-        addOutline(dTower, 1.035);
         dg.add(dTop, dRock, dTower);
-        addFairySpire(
+        addSpireRoof(
           dg,
           0,
           3.05,
           0,
-          0.95,
-          1.9,
-          idx % 2 === 0 ? matCobaltRoof : matCoralRoof,
+          0.92,
+          1.95,
+          idx % 2 === 0 ? matChampagneRoof : matSlateRoof,
           false
         );
         if (dIsl.wf) {
-          addWaterfall(dg, 0, 0.3, dIsl.r * 0.82, 1.15, 6.8, 0, 0);
+          addWaterfall(dg, 0, 0.3, dIsl.r * 0.82, 1.15, 7.4, 0, 3);
         }
         scene.add(dg);
       });
 
       // -----------------------------------------------------------------------
-      // BILLOWING ANIME PEACH-CREAM CLOUDS SEA
+      // TWO DISTANT IVORY-GOLD SKY AIRSHIPS (Matching Panorama Artwork)
       // -----------------------------------------------------------------------
-      const clouds: Array<{ group: THREE.Group; speed: number }> = [];
-      const puffGeo = trackGeo(new THREE.SphereGeometry(2.6, 12, 10));
-      for (let i = 0; i < 40; i++) {
-        const cloudCluster = new THREE.Group();
-        const puffs = 3 + (i % 3);
-        for (let k = 0; k < puffs; k++) {
-          const puff = new THREE.Mesh(puffGeo, matCloud);
-          const sc = 0.85 + seededNoise(i * 5 + k) * 0.95;
-          puff.scale.set(sc, sc * 0.52, sc);
-          puff.position.set(
-            (k - 1) * 2.2,
-            (seededNoise(i * 7 + k) - 0.5) * 0.7,
-            (seededNoise(i * 9 + k) - 0.5) * 1.4
-          );
-          cloudCluster.add(puff);
-        }
+      const airships: Array<{
+        group: THREE.Group;
+        radius: number;
+        angle: number;
+        speed: number;
+        yBase: number;
+      }> = [];
+      [
+        { r: 22, a: 0.9, y: 12.2, s: 0.032, sc: 0.95 },
+        { r: 29, a: 3.6, y: 10.6, s: -0.025, sc: 0.8 },
+      ].forEach((cfg) => {
+        const ship = new THREE.Group();
+        const balloon = new THREE.Mesh(
+          trackGeo(new THREE.SphereGeometry(1.1, 18, 14)),
+          matIvory
+        );
+        balloon.scale.set(1.9, 0.95, 0.95);
+        const band = new THREE.Mesh(
+          trackGeo(new THREE.TorusGeometry(0.95, 0.05, 8, 24)),
+          matGold
+        );
+        band.rotation.y = Math.PI / 2;
+        const gondola = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(1.15, 0.34, 0.44)),
+          matBronze
+        );
+        gondola.position.y = -1.45;
+        const fin = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.65, 0.55, 0.06)),
+          matChampagneRoof
+        );
+        fin.position.set(-1.65, 0, 0);
+        ship.add(balloon, band, gondola, fin);
+        ship.scale.setScalar(cfg.sc);
+        ship.position.set(
+          Math.cos(cfg.a) * cfg.r,
+          cfg.y,
+          Math.sin(cfg.a) * cfg.r
+        );
+        scene.add(ship);
+        airships.push({
+          group: ship,
+          radius: cfg.r,
+          angle: cfg.a,
+          speed: cfg.s,
+          yBase: cfg.y,
+        });
+      });
+
+      // -----------------------------------------------------------------------
+      // VOLUMETRIC-FEELING SOFT-SPRITE CLOUD SEA
+      // -----------------------------------------------------------------------
+      const cloudSprites: Array<{ sprite: THREE.Sprite; speed: number }> = [];
+      const sharedCloudMat = trackMat(
+        new THREE.SpriteMaterial({
+          map: cloudTex,
+          color: initialPreset.cloudTint,
+          transparent: true,
+          opacity: initialPreset.cloudOpacity,
+          depthWrite: false,
+        })
+      );
+      for (let i = 0; i < 88; i++) {
+        const sp = new THREE.Sprite(sharedCloudMat);
         const angle = seededNoise(i * 11.3) * Math.PI * 2;
-        const dist = 12 + seededNoise(i * 13.7) * 58;
-        cloudCluster.position.set(
+        const dist = 6 + seededNoise(i * 13.7) * 76;
+        const w = 14 + seededNoise(i * 5.3) * 18;
+        sp.scale.set(w, w * (0.42 + seededNoise(i * 3.1) * 0.14), 1);
+        sp.position.set(
           Math.cos(angle) * dist,
-          -11.5 + seededNoise(i * 17.1) * 5.6,
+          -12.8 + seededNoise(i * 17.1) * 6.8,
           Math.sin(angle) * dist
         );
-        scene.add(cloudCluster);
-        clouds.push({
-          group: cloudCluster,
-          speed: 0.14 + seededNoise(i * 19.3) * 0.22,
+        scene.add(sp);
+        cloudSprites.push({
+          sprite: sp,
+          speed: 0.12 + seededNoise(i * 19.3) * 0.24,
         });
       }
 
       // -----------------------------------------------------------------------
-      // ANIME 4-POINT STAR SPARKLES, SAKURA PETALS & WHITE SKY BIRDS
+      // ATMOSPHERIC DUST MOTES, BLOSSOM PETALS, FIREFLIES & BIRDS
       // -----------------------------------------------------------------------
-      const sparkleCount = 170;
-      const sparkleGeo = trackGeo(new THREE.BufferGeometry());
-      const sparklePos = new Float32Array(sparkleCount * 3);
-      for (let i = 0; i < sparkleCount; i++) {
-        sparklePos[i * 3] = (seededNoise(i * 1.1) - 0.5) * 68;
-        sparklePos[i * 3 + 1] = -3 + seededNoise(i * 2.2) * 22;
-        sparklePos[i * 3 + 2] = (seededNoise(i * 3.3) - 0.5) * 68;
+      const moteCount = 150;
+      const moteGeo = trackGeo(new THREE.BufferGeometry());
+      const motePos = new Float32Array(moteCount * 3);
+      for (let i = 0; i < moteCount; i++) {
+        motePos[i * 3] = (seededNoise(i * 1.1) - 0.5) * 68;
+        motePos[i * 3 + 1] = -3 + seededNoise(i * 2.2) * 22;
+        motePos[i * 3 + 2] = (seededNoise(i * 3.3) - 0.5) * 68;
       }
-      sparkleGeo.setAttribute(
-        'position',
-        new THREE.BufferAttribute(sparklePos, 3)
-      );
-      const sparkleMat = trackMat(
+      moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+      const moteMat = trackMat(
         new THREE.PointsMaterial({
           map: sparkleTex,
-          color: '#FFF4C2',
-          size: 0.74,
+          color: '#FFF5DA',
+          size: 0.42,
           transparent: true,
-          opacity: 0.9,
-          alphaTest: 0.05,
+          opacity: 0.46,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
-      const particles = new THREE.Points(sparkleGeo, sparkleMat);
+      const particles = new THREE.Points(moteGeo, moteMat);
       scene.add(particles);
 
-      const petalCount = 140;
+      const petalCount = 110;
       const petalGeo = trackGeo(new THREE.BufferGeometry());
       const petalPos = new Float32Array(petalCount * 3);
       for (let i = 0; i < petalCount; i++) {
@@ -2177,9 +2444,9 @@ export function AetherWorldCanvas({
         new THREE.PointsMaterial({
           map: petalTex,
           color: '#FFFFFF',
-          size: 0.66,
+          size: 0.5,
           transparent: true,
-          opacity: 0.94,
+          opacity: 0.78,
           alphaTest: 0.08,
           depthWrite: false,
         })
@@ -2187,8 +2454,7 @@ export function AetherWorldCanvas({
       const petals = new THREE.Points(petalGeo, petalMat);
       scene.add(petals);
 
-      // Warm twilight/night fireflies drifting around the sanctuary
-      const fireflyCount = 90;
+      const fireflyCount = 85;
       const fireflyGeo = trackGeo(new THREE.BufferGeometry());
       const fireflyPos = new Float32Array(fireflyCount * 3);
       for (let i = 0; i < fireflyCount; i++) {
@@ -2200,11 +2466,10 @@ export function AetherWorldCanvas({
       const fireflyMat = trackMat(
         new THREE.PointsMaterial({
           map: sparkleTex,
-          color: '#FFE58A',
-          size: 0.95,
+          color: '#FFE099',
+          size: 0.85,
           transparent: true,
           opacity: initialPreset.fireflyOpacity,
-          alphaTest: 0.04,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
@@ -2221,21 +2486,19 @@ export function AetherWorldCanvas({
         speed: number;
         yBase: number;
       }> = [];
-      const wingGeo = trackGeo(new THREE.BoxGeometry(0.62, 0.04, 0.16));
-      for (let b = 0; b < 11; b++) {
+      const wingGeo = trackGeo(new THREE.BoxGeometry(0.56, 0.03, 0.14));
+      for (let b = 0; b < 10; b++) {
         const bird = new THREE.Group();
         const leftWing = new THREE.Mesh(wingGeo, matIvory);
-        leftWing.position.x = -0.31;
-        addOutline(leftWing, 1.08);
+        leftWing.position.x = -0.28;
         const rightWing = new THREE.Mesh(wingGeo, matIvory);
-        rightWing.position.x = 0.31;
-        addOutline(rightWing, 1.08);
+        rightWing.position.x = 0.28;
         bird.add(leftWing, rightWing);
-        const r = 10 + b * 2.9;
+        const r = 11 + b * 2.8;
         const a = b * 0.85;
         bird.position.set(
           Math.cos(a) * r,
-          7.4 + (b % 3) * 1.7,
+          7.8 + (b % 3) * 1.6,
           Math.sin(a) * r
         );
         scene.add(bird);
@@ -2245,7 +2508,7 @@ export function AetherWorldCanvas({
           rightWing,
           radius: r,
           angle: a,
-          speed: 0.16 + (b % 3) * 0.04,
+          speed: 0.15 + (b % 3) * 0.035,
           yBase: bird.position.y,
         });
       }
@@ -2364,7 +2627,7 @@ export function AetherWorldCanvas({
         portalShaderMat.uniforms.uTime.value = elapsed;
         skyMat.uniforms.uTime.value = elapsed;
 
-        // Smooth Day / Sunset / Starry Night sky & lighting transition
+        // Smooth atmospheric transition across Day / Sunset / Night
         targetColor.set(preset.top);
         skyMat.uniforms.uTop.value.lerp(targetColor, skyLerp);
         targetColor.set(preset.mid);
@@ -2398,10 +2661,25 @@ export function AetherWorldCanvas({
         targetColor.set(preset.fillColor);
         fillLight.color.lerp(targetColor, skyLerp);
         fillLight.intensity += (preset.fillIntensity - fillLight.intensity) * skyLerp;
+
+        renderer.toneMappingExposure +=
+          (preset.exposure - renderer.toneMappingExposure) * skyLerp;
+        if ('environmentIntensity' in scene) {
+          scene.environmentIntensity +=
+            (preset.envIntensity - scene.environmentIntensity) * skyLerp;
+        }
+        matWindowGlow.emissiveIntensity +=
+          (preset.windowEmissive - matWindowGlow.emissiveIntensity) * skyLerp;
+        accentLights.forEach((pl) => {
+          pl.intensity += (preset.accentLightIntensity - pl.intensity) * skyLerp;
+        });
+
+        targetColor.set(preset.cloudTint);
+        sharedCloudMat.color.lerp(targetColor, skyLerp);
+        sharedCloudMat.opacity +=
+          (preset.cloudOpacity - sharedCloudMat.opacity) * skyLerp;
         rayMat.opacity += (preset.rayOpacity - rayMat.opacity) * skyLerp;
-        targetColor.set(preset.glowColor);
-        matGlow.color.lerp(targetColor, skyLerp);
-        targetColor.set(preset.oceanTint);
+        targetColor.set(preset.oceanColor);
         oceanMat.color.lerp(targetColor, skyLerp);
         starMat.opacity += (preset.starOpacity - starMat.opacity) * skyLerp;
         moonMat.opacity += (preset.nightMix - moonMat.opacity) * skyLerp;
@@ -2424,10 +2702,10 @@ export function AetherWorldCanvas({
           const orbitRad = Math.hypot(baseDx, baseDz);
           const driftAngle =
             Math.atan2(baseDx, baseDz) +
-            Math.sin(stateRef.current.tourTimer * 0.45) * 0.55;
+            Math.sin(stateRef.current.tourTimer * 0.45) * 0.52;
           tourPos.set(
             stop.cameraTarget[0] + Math.sin(driftAngle) * orbitRad * 0.96,
-            stop.cameraPos[1] + Math.cos(elapsed * 0.5) * 0.45,
+            stop.cameraPos[1] + Math.cos(elapsed * 0.45) * 0.42,
             stop.cameraTarget[2] + Math.cos(driftAngle) * orbitRad * 0.96
           );
           tourLook.set(...stop.cameraTarget);
@@ -2460,19 +2738,27 @@ export function AetherWorldCanvas({
             const grp = islandGroups[isl.id];
             if (grp) {
               grp.position.y =
-                isl.position[1] + Math.sin(elapsed * 0.7 + idx * 1.1) * 0.22;
+                isl.position[1] + Math.sin(elapsed * 0.65 + idx * 1.1) * 0.2;
             }
           });
 
-          floatingOrbs.forEach((orb, oIdx) => {
-            orb.mesh.rotation.y += dt * 0.85;
+          floatingShards.forEach((sh) => {
+            sh.mesh.position.y =
+              sh.baseY + Math.sin(elapsed * 0.9 + sh.phase) * 0.28;
+          });
+
+          floatingOrbs.forEach((orb) => {
+            orb.mesh.rotation.y += dt * 0.75;
             orb.mesh.position.y =
               orb.baseY + Math.sin(elapsed * orb.speed + orb.phase) * 0.18;
-            if (orb.orbitRadius && orb.orbitAngle !== undefined) {
-              const skillIdx = Math.round(orb.phase / 0.8);
+            if (
+              orb.orbitRadius &&
+              orb.orbitAngle !== undefined &&
+              orb.skillIndex !== undefined
+            ) {
               const isSelected =
                 stateRef.current.activeIslandId === 'garden' &&
-                stateRef.current.selectedSkillIdx === skillIdx;
+                stateRef.current.selectedSkillIdx === orb.skillIndex;
               const targetScale = isSelected
                 ? 1.42 + Math.sin(elapsed * 4.5) * 0.08
                 : 1.0;
@@ -2480,31 +2766,38 @@ export function AetherWorldCanvas({
                 _projVec.set(targetScale, targetScale, targetScale),
                 0.15
               );
-              orb.orbitAngle += dt * (isSelected ? 0.05 : 0.22);
+              orb.orbitAngle += dt * (isSelected ? 0.05 : 0.2);
               orb.mesh.position.x = Math.cos(orb.orbitAngle) * orb.orbitRadius;
               orb.mesh.position.z = Math.sin(orb.orbitAngle) * orb.orbitRadius;
-            } else if (oIdx === -1) {
-              orb.mesh.scale.setScalar(1);
             }
           });
 
           flags.forEach((f) => {
-            f.mesh.rotation.y = Math.sin(elapsed * 4.5 + f.phase) * 0.28;
+            f.mesh.rotation.y = Math.sin(elapsed * 4.2 + f.phase) * 0.25;
           });
 
-          waterfallTex.offset.y += dt * 0.94;
-          oceanTex.offset.x += dt * 0.012;
+          waterfallTex.offset.y += dt * 0.78;
+          waterNormal.offset.x += dt * 0.025;
+          waterNormal.offset.y += dt * 0.015;
+          poolNormal.offset.x += dt * 0.04;
+          poolNormal.offset.y -= dt * 0.03;
 
-          waterfallDrops.forEach((drop) => {
-            drop.mesh.position.y -= dt * drop.speed;
-            if (drop.mesh.position.y < drop.minY) {
-              drop.mesh.position.y = drop.startY;
-            }
+          waterfallMistSprites.forEach((ms) => {
+            ms.sprite.position.y =
+              ms.baseY + Math.sin(elapsed * 1.1 + ms.phase) * 0.45;
           });
 
-          clouds.forEach((c) => {
-            c.group.position.x += dt * c.speed;
-            if (c.group.position.x > 66) c.group.position.x = -66;
+          cloudSprites.forEach((c) => {
+            c.sprite.position.x += dt * c.speed;
+            if (c.sprite.position.x > 82) c.sprite.position.x = -82;
+          });
+
+          airships.forEach((s) => {
+            s.angle += dt * s.speed;
+            s.group.position.x = Math.cos(s.angle) * s.radius;
+            s.group.position.z = Math.sin(s.angle) * s.radius;
+            s.group.position.y = s.yBase + Math.sin(elapsed * 0.6 + s.angle) * 0.3;
+            s.group.rotation.y = s.speed >= 0 ? -s.angle + Math.PI / 2 : -s.angle - Math.PI / 2;
           });
 
           birds.forEach((b) => {
@@ -2512,20 +2805,20 @@ export function AetherWorldCanvas({
             b.group.position.x = Math.cos(b.angle) * b.radius;
             b.group.position.z = Math.sin(b.angle) * b.radius;
             b.group.position.y =
-              b.yBase + Math.sin(elapsed * 1.8 + b.angle) * 0.35;
+              b.yBase + Math.sin(elapsed * 1.8 + b.angle) * 0.32;
             b.group.rotation.y = -b.angle;
             const flap = Math.sin(elapsed * 7 + b.angle) * 0.35;
             b.leftWing.rotation.z = flap;
             b.rightWing.rotation.z = -flap;
           });
 
-          particles.rotation.y = elapsed * 0.022;
-          petals.rotation.y = -elapsed * 0.032;
-          fireflies.rotation.y = elapsed * 0.016;
+          particles.rotation.y = elapsed * 0.018;
+          petals.rotation.y = -elapsed * 0.028;
+          fireflies.rotation.y = elapsed * 0.015;
           starField.rotation.y = elapsed * 0.004;
         }
 
-        // Direct DOM compass needle update (zero React re-renders)
+        // Direct DOM compass needle update
         const needle = callbacksRef.current.compassNeedleRef?.current;
         if (needle) {
           const azim = Math.atan2(
@@ -2545,10 +2838,10 @@ export function AetherWorldCanvas({
             grp.position.y + 0.52,
             grp.position.z
           );
-          const scalePulse = rm ? 1 : 1 + Math.sin(elapsed * 2.4) * 0.035;
+          const scalePulse = rm ? 1 : 1 + Math.sin(elapsed * 2.4) * 0.03;
           const scaleBase = targetRingId === 'home' ? 1.18 : 0.88;
           selectionRing.scale.setScalar(scaleBase * scalePulse);
-          ringMat.opacity = stateRef.current.activeIslandId ? 0.65 : 0.4;
+          ringMat.opacity = stateRef.current.activeIslandId ? 0.58 : 0.35;
         } else {
           ringMat.opacity = 0;
         }
@@ -2613,7 +2906,7 @@ export function AetherWorldCanvas({
               return;
             }
             const orb = floatingOrbs.find(
-              (o) => o.parentGroup === gardenGroup && o.phase === idx * 0.8
+              (o) => o.parentGroup === gardenGroup && o.skillIndex === idx
             );
             if (!orb) return;
             orb.mesh.getWorldPosition(_projVec);
@@ -2702,7 +2995,7 @@ export function AetherWorldCanvas({
       <div
         ref={mountRef}
         className="fixed inset-0 z-0 w-full h-full"
-        aria-label="Interactive Anime Floating Archipelago of Arjun Jayraj"
+        aria-label="Interactive 3D Floating Archipelago of Arjun Jayraj"
       />
       <div
         ref={labelLayerRef}
