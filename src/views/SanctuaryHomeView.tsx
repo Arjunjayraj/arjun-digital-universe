@@ -21,6 +21,9 @@ import {
   type TimeOfDay,
 } from '../data/portfolioData';
 import { ResilientImage } from '../components/ResilientImage';
+import { HeroAtmosphereCanvas } from '../components/HeroAtmosphereCanvas';
+import { TiltCard } from '../components/TiltCard';
+import { LiveTerminalCard } from '../components/LiveTerminalCard';
 
 interface SanctuaryHomeViewProps {
   onEnterWorld: (initialIsland?: IslandId | null, initialSky?: TimeOfDay) => void;
@@ -131,6 +134,72 @@ const SKY_LAUNCH_CARDS: Array<{
   },
 ];
 
+const MARQUEE_STACK = [
+  'AWS (EC2, S3, IAM)',
+  'Docker',
+  'Linux / Ubuntu',
+  'TypeScript',
+  'React',
+  'Three.js / WebGL',
+  'Next.js',
+  'Python',
+  'Node.js',
+  'MySQL / SQL',
+  'MongoDB',
+  'Supabase',
+  'Azure',
+  'Google Cloud',
+  'GitHub Actions',
+  'Tailwind CSS',
+  'Figma',
+];
+
+const JOURNEY_CHAPTERS: Array<{
+  period: string;
+  title: string;
+  subtitle: string;
+  details: string;
+  island: IslandId;
+  islandLabel: string;
+}> = [
+  {
+    period: '2023 – 2024',
+    title: 'Combat Sports & NCC Discipline',
+    subtitle: '2× National & State MMA Champion · NCC ‘C’ Grade A',
+    details:
+      'Competing at national level in MMA and BJJ—while earning Grade A in the NCC C Certificate—forged resilience, composure under pressure, and consistent execution.',
+    island: 'achievements',
+    islandLabel: 'Achievements Hall',
+  },
+  {
+    period: '2025',
+    title: 'BCA Cloud Computing at KJU',
+    subtitle: 'Kristu Jayanti University, Bengaluru (2025 – 2028)',
+    details:
+      'Deepening core computer science foundations across cloud architecture, Linux administration, DNS/IP subnetting, and relational database management.',
+    island: 'library',
+    islandLabel: 'The Library',
+  },
+  {
+    period: '2025 – 2026',
+    title: 'Hackathons & Campus Leadership',
+    subtitle: 'Build Bengaluru 2.0 · Unstop Campus Champion',
+    details:
+      'Shipped rapid end-to-end prototypes including FindKart (e-commerce platform) and ShelfSync (real-time retail inventory dashboard) while rallying student builders.',
+    island: 'gallery',
+    islandLabel: 'Project Gallery',
+  },
+  {
+    period: '2026 – 2028',
+    title: 'Cloud, DevOps & Interactive 3D Craft',
+    subtitle: 'CareerPilot AI · Aether Digital Universe',
+    details:
+      'Bridging scalable cloud/DevOps automation (AWS, Docker, GitHub Actions) with AI-assisted tools and photorealistic 3D web experiences.',
+    island: 'garden',
+    islandLabel: 'Knowledge Garden',
+  },
+];
+
 const NAV_ITEMS = [
   { label: 'Atlas', id: 'explore-strip' },
   { label: 'Home', id: 'island-home' },
@@ -162,6 +231,9 @@ export function SanctuaryHomeView({
   );
 
   const [roleIdx, setRoleIdx] = useState(0);
+  const [heroSky, setHeroSky] = useState<TimeOfDay>('day');
+  const [activeChapterIdx, setActiveChapterIdx] = useState<number>(3);
+  const [showBackTop, setShowBackTop] = useState(false);
   const [activeAtlasId, setActiveAtlasId] = useState<IslandId>('home');
   const [activeSkillTab, setActiveSkillTab] = useState<SkillTabId>('cloud');
   const [activeSection, setActiveSection] = useState<string>('explore-strip');
@@ -180,6 +252,13 @@ export function SanctuaryHomeView({
     }, 3200);
     return () => window.clearInterval(id);
   }, [prefersReducedMotion]);
+
+  // Track Back-to-Top button visibility
+  useEffect(() => {
+    const onScroll = () => setShowBackTop(window.scrollY > 520);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Track active nav section on scroll
   useEffect(() => {
@@ -319,7 +398,7 @@ export function SanctuaryHomeView({
 
             <button
               type="button"
-              onClick={() => onEnterWorld(null, 'day')}
+              onClick={() => onEnterWorld(null, heroSky)}
               className="hidden sm:inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-bold uppercase tracking-wider hover:bg-on-primary-container transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
             >
               <span className="material-symbols-outlined text-base" aria-hidden="true">
@@ -405,11 +484,67 @@ export function SanctuaryHomeView({
           <ResilientImage
             src={ARTWORK.heroCastle}
             alt="Floating ivory-gold Gothic castle above sunlit clouds with waterfalls and arched stone bridge"
-            className="w-full h-full object-cover object-right sm:object-[72%_center]"
+            className="w-full h-full object-cover object-right sm:object-[72%_center] transition-all duration-700"
             fallbackLabel="Aether — Floating Sanctuary"
           />
+          {/* Mood-reactive atmospheric tint overlay */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 transition-opacity duration-700 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(135deg, rgba(168, 72, 92, 0.34) 0%, rgba(255, 168, 92, 0.28) 55%, rgba(44, 34, 82, 0.24) 100%)',
+              opacity: heroSky === 'sunset' ? 1 : 0,
+              mixBlendMode: 'multiply',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 transition-opacity duration-700 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(10, 18, 44, 0.56) 0%, rgba(26, 36, 78, 0.44) 60%, rgba(16, 22, 48, 0.5) 100%)',
+              opacity: heroSky === 'night' ? 1 : 0,
+            }}
+          />
         </motion.div>
-        <div className="hero-editorial-scrim absolute inset-0" />
+        <HeroAtmosphereCanvas sky={heroSky} />
+        <div className="hero-editorial-scrim absolute inset-0 z-[3]" />
+
+        {/* Interactive Hero Sky Preview Toggle */}
+        <div
+          role="group"
+          aria-label="Preview Hero Sky Atmosphere"
+          className="hidden sm:flex items-center gap-1 p-1 rounded-full ivory-card border border-champagne-gold/50 absolute top-6 right-6 lg:right-10 z-20"
+        >
+          {(
+            [
+              { id: 'day', icon: 'light_mode', label: 'Day' },
+              { id: 'sunset', icon: 'wb_twilight', label: 'Sunset' },
+              { id: 'night', icon: 'dark_mode', label: 'Night' },
+            ] as Array<{ id: TimeOfDay; icon: string; label: string }>
+          ).map((m) => {
+            const active = heroSky === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setHeroSky(m.id)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-label text-[11px] font-bold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-on-surface-variant hover:text-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                  {m.icon}
+                </span>
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
         {/* Hero Copy */}
         <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20 pb-8 flex-1 flex flex-col justify-center">
@@ -474,7 +609,7 @@ export function SanctuaryHomeView({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => onEnterWorld(null, 'day')}
+                onClick={() => onEnterWorld(null, heroSky)}
                 className="group inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-primary text-on-primary font-label text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-on-primary-container hover:-translate-y-0.5 transition-all shadow-md whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base" aria-hidden="true">
@@ -548,6 +683,31 @@ export function SanctuaryHomeView({
           </div>
         </div>
       </section>
+
+      {/* INFINITE TECH STACK MARQUEE RIBBON */}
+      <div
+        aria-label="Core Technology Stack"
+        className="w-full border-b border-outline-variant/40 bg-surface-container-low py-4 overflow-hidden"
+      >
+        <div className="marquee-mask w-full overflow-hidden">
+          <div className="marquee-track items-center gap-8 pr-8">
+            {[...MARQUEE_STACK, ...MARQUEE_STACK].map((tech, idx) => (
+              <span
+                key={`${tech}-${idx}`}
+                className="inline-flex items-center gap-8 whitespace-nowrap font-headline text-lg font-medium text-on-surface/85"
+              >
+                <span>{tech}</span>
+                <span
+                  className="material-symbols-outlined text-champagne-gold text-sm"
+                  aria-hidden="true"
+                >
+                  spark
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
 
       {/* 3. INTERACTIVE ARCHIPELAGO ATLAS (PIN-MAPPED PANORAMA) */}
       <section
@@ -711,14 +871,16 @@ export function SanctuaryHomeView({
       {/* 4. SPACIOUS 2×3 EDITORIAL SANCTUARY CARDS */}
       <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {/* CARD 01: THE HOME */}
-        <motion.article
-          id="island-home"
+        <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.12 }}
           transition={{ duration: 0.45 }}
-          className="group relative min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
         >
+          <TiltCard
+            id="island-home"
+            className="group relative h-full min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
+          >
           <ResilientImage
             src={ARTWORK.homeVista}
             alt="Sky terrace overlooking floating castles"
@@ -770,17 +932,20 @@ export function SanctuaryHomeView({
               </button>
             </div>
           </div>
-        </motion.article>
+          </TiltCard>
+        </motion.div>
 
         {/* CARD 02: KNOWLEDGE GARDEN (WITH INTERACTIVE SKILL TABS) */}
-        <motion.article
-          id="island-garden"
+        <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.12 }}
           transition={{ duration: 0.45, delay: 0.05 }}
-          className="group relative min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
         >
+          <TiltCard
+            id="island-garden"
+            className="group relative h-full min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
+          >
           <ResilientImage
             src={ARTWORK.knowledgeGarden}
             alt="Lush floating botanical garden"
@@ -859,17 +1024,20 @@ export function SanctuaryHomeView({
               </span>
             </button>
           </div>
-        </motion.article>
+          </TiltCard>
+        </motion.div>
 
         {/* CARD 03: PROJECT GALLERY */}
-        <motion.article
-          id="island-gallery"
+        <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.12 }}
           transition={{ duration: 0.45, delay: 0.1 }}
-          className="group relative min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
         >
+          <TiltCard
+            id="island-gallery"
+            className="group relative h-full min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
+          >
           <ResilientImage
             src={ARTWORK.projectGallery}
             alt="Glass dome museum pavilion"
@@ -965,17 +1133,20 @@ export function SanctuaryHomeView({
               </span>
             </button>
           </div>
-        </motion.article>
+          </TiltCard>
+        </motion.div>
 
         {/* CARD 04: HALL OF ACHIEVEMENTS */}
-        <motion.article
-          id="island-achievements"
+        <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.12 }}
           transition={{ duration: 0.45 }}
-          className="group relative min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
         >
+          <TiltCard
+            id="island-achievements"
+            className="group relative h-full min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
+          >
           <ResilientImage
             src={ARTWORK.hallAchievements}
             alt="Sunlit marble colonnade hall with golden trophy"
@@ -1021,17 +1192,20 @@ export function SanctuaryHomeView({
               </span>
             </button>
           </div>
-        </motion.article>
+          </TiltCard>
+        </motion.div>
 
         {/* CARD 05: THE LIBRARY */}
-        <motion.article
-          id="island-library"
+        <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.12 }}
           transition={{ duration: 0.45, delay: 0.05 }}
-          className="group relative min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
         >
+          <TiltCard
+            id="island-library"
+            className="group relative h-full min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
+          >
           <ResilientImage
             src={ARTWORK.library}
             alt="Sunlit grand fantasy library"
@@ -1089,17 +1263,20 @@ export function SanctuaryHomeView({
               <span>Open Interactive CV</span>
             </button>
           </div>
-        </motion.article>
+          </TiltCard>
+        </motion.div>
 
         {/* CARD 06: CONTACT PORTAL */}
-        <motion.article
-          id="island-contact"
+        <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.12 }}
           transition={{ duration: 0.45, delay: 0.1 }}
-          className="group relative min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
         >
+          <TiltCard
+            id="island-contact"
+            className="group relative h-full min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
+          >
           <ResilientImage
             src={ARTWORK.contactPortal}
             alt="Luminous stone and gold archway portal"
@@ -1219,8 +1396,128 @@ export function SanctuaryHomeView({
               </form>
             )}
           </div>
-        </motion.article>
+          </TiltCard>
+        </motion.div>
       </main>
+
+      {/* ENGINEERING SPOTLIGHT: INTERACTIVE CLOUD TERMINAL + JOURNEY TIMELINE */}
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="lg:col-span-6 flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <span className="font-mono text-xs uppercase tracking-[0.22em] text-primary">
+              Hands-On Console
+            </span>
+            <h2 className="font-headline text-3xl font-semibold text-on-surface">
+              Interactive Cloud & DevOps Terminal
+            </h2>
+          </div>
+          <div className="flex-1">
+            <LiveTerminalCard
+              onEnterWorld={onEnterWorld}
+              onOpenProject={onOpenProject}
+              onOpenResume={onOpenResume}
+              onNavigateView={(view) => onNavigateView(view)}
+            />
+          </div>
+        </div>
+
+        <div className="lg:col-span-6 rounded-2xl bg-surface-container-low border border-champagne-gold/35 p-6 sm:p-8 flex flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <span className="font-mono text-xs uppercase tracking-[0.22em] text-primary">
+              Interactive Roadmap
+            </span>
+            <h2 className="font-headline text-3xl font-semibold text-on-surface">
+              Journey & Growth Timeline
+            </h2>
+            <p className="font-body text-xs text-on-surface-variant">
+              Select any chapter to expand milestones or teleport straight to its island.
+            </p>
+          </div>
+
+          <div className="relative pl-6 flex flex-col gap-3">
+            <div
+              aria-hidden="true"
+              className="absolute left-[9px] top-2 bottom-2 w-[2px] bg-champagne-gold/35"
+            />
+            {JOURNEY_CHAPTERS.map((ch, idx) => {
+              const active = activeChapterIdx === idx;
+              return (
+                <div key={ch.title} className="relative">
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -left-6 top-3.5 w-4 h-4 rounded-full border-2 transition-colors ${
+                      active
+                        ? 'bg-primary border-champagne-gold shadow-sm'
+                        : 'bg-surface border-champagne-gold/55'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    aria-expanded={active}
+                    onClick={() => setActiveChapterIdx(idx)}
+                    className={`w-full text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-surface border-champagne-gold/65 shadow-sm'
+                        : 'bg-surface/55 border-outline-variant/40 hover:border-champagne-gold/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-primary">
+                        {ch.period}
+                      </span>
+                      <span className="material-symbols-outlined text-base text-primary">
+                        {active ? 'expand_less' : 'expand_more'}
+                      </span>
+                    </div>
+                    <h3 className="font-headline text-xl font-semibold text-on-surface leading-snug">
+                      {ch.title}
+                    </h3>
+                    <p className="font-label text-xs font-bold text-secondary">
+                      {ch.subtitle}
+                    </p>
+                    <AnimatePresence initial={false}>
+                      {active && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="overflow-hidden"
+                        >
+                          <p className="font-body text-xs text-on-surface-variant leading-relaxed pt-2">
+                            {ch.details}
+                          </p>
+                          <span
+                            role="link"
+                            tabIndex={0}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onEnterWorld(ch.island);
+                            }}
+                            onKeyDown={(ev) => {
+                              if (ev.key === 'Enter' || ev.key === ' ') {
+                                ev.preventDefault();
+                                ev.stopPropagation();
+                                onEnterWorld(ch.island);
+                              }
+                            }}
+                            className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary-container border border-champagne-gold/45 font-label text-[11px] font-bold text-primary hover:bg-primary hover:text-on-primary transition-colors"
+                          >
+                            <span>Fly to {ch.islandLabel}</span>
+                            <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                              arrow_forward
+                            </span>
+                          </span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* 5. VERIFIED CREDENTIALS + LAUNCH BY ATMOSPHERE BAND */}
       <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -1417,6 +1714,25 @@ export function SanctuaryHomeView({
           </div>
         </div>
       </footer>
+
+      {/* Floating Back-to-Top Button */}
+      <AnimatePresence>
+        {showBackTop && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label="Back to top"
+            className="no-print fixed bottom-18 right-5 z-30 w-10 h-10 rounded-full aether-hud-surface border border-champagne-gold/55 text-primary hover:bg-primary hover:text-on-primary transition-colors shadow-md inline-flex items-center justify-center cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-lg" aria-hidden="true">
+              arrow_upward
+            </span>
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {/* ABOUT DETAIL MODAL */}
       <AnimatePresence>
