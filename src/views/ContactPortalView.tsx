@@ -356,7 +356,7 @@ export function ContactPortalView({
                     placeholder="Alex Rivera"
                     value={name}
                     onChange={(ev) => setName(ev.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-body text-sm focus:outline-none focus:border-primary"
+                    className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-body text-base sm:text-sm focus:outline-none focus:border-primary"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
@@ -369,7 +369,7 @@ export function ContactPortalView({
                     placeholder="alex@company.com"
                     value={email}
                     onChange={(ev) => setEmail(ev.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-body text-sm focus:outline-none focus:border-primary"
+                    className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-body text-base sm:text-sm focus:outline-none focus:border-primary"
                   />
                 </label>
               </div>
@@ -384,7 +384,7 @@ export function ContactPortalView({
                   placeholder="AWS Cloud Architecture & Web Platform"
                   value={subject}
                   onChange={(ev) => setSubject(ev.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-body text-sm focus:outline-none focus:border-primary"
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-body text-base sm:text-sm focus:outline-none focus:border-primary"
                 />
               </label>
 
@@ -398,7 +398,7 @@ export function ContactPortalView({
                   placeholder="Share your timeline, goals, or how we can collaborate..."
                   value={message}
                   onChange={(ev) => setMessage(ev.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-body text-sm focus:outline-none focus:border-primary"
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-body text-base sm:text-sm focus:outline-none focus:border-primary"
                 />
               </label>
 

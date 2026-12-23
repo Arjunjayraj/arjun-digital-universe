@@ -58,22 +58,24 @@ export function ResumeModal({ open, onClose, onNotify }: ResumeModalProps) {
             <button
               type="button"
               onClick={copyEmail}
-              className="px-3.5 py-1.5 rounded-full bg-surface-container border border-outline-variant/60 text-on-surface font-label text-xs font-bold hover:bg-primary-container transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+              aria-label="Copy Email"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-surface-container border border-outline-variant/60 text-on-surface font-label text-xs font-bold hover:bg-primary-container transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span className="material-symbols-outlined text-sm text-primary" aria-hidden="true">
                 {copied ? 'check' : 'content_copy'}
               </span>
-              <span>{copied ? 'Copied' : 'Copy Email'}</span>
+              <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy Email'}</span>
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-bold hover:bg-on-primary-container transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 sm:px-4 py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-bold hover:bg-on-primary-container transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span className="material-symbols-outlined text-sm" aria-hidden="true">
                 print
               </span>
-              <span>Print / Save PDF</span>
+              <span className="sm:hidden">Save PDF</span>
+              <span className="hidden sm:inline">Print / Save PDF</span>
             </button>
             <button
               type="button"

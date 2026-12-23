@@ -475,7 +475,7 @@ export function SanctuaryHomeView({
       {/* 2. FULL-BLEED CINEMATIC CASTLE HERO */}
       <section
         id="top"
-        className="relative w-full min-h-[78vh] sm:min-h-[84vh] flex flex-col justify-between overflow-hidden border-b border-outline-variant/40"
+        className="relative w-full min-h-[72vh] sm:min-h-[84vh] flex flex-col justify-between overflow-hidden border-b border-outline-variant/40"
       >
         <motion.div
           style={{ y: heroBgY }}
@@ -484,7 +484,8 @@ export function SanctuaryHomeView({
           <ResilientImage
             src={ARTWORK.heroCastle}
             alt="Floating ivory-gold Gothic castle above sunlit clouds with waterfalls and arched stone bridge"
-            className="w-full h-full object-cover object-right sm:object-[72%_center] transition-all duration-700"
+            priority
+            className="w-full h-full object-cover object-[72%_center] transition-all duration-700"
             fallbackLabel="Aether — Floating Sanctuary"
           />
           {/* Mood-reactive atmospheric tint overlay */}
@@ -547,32 +548,67 @@ export function SanctuaryHomeView({
         </div>
 
         {/* Hero Copy */}
-        <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20 pb-8 flex-1 flex flex-col justify-center">
+        <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-20 pb-6 sm:pb-8 flex-1 flex flex-col justify-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, ease: 'easeOut' }}
-            className="max-w-2xl flex flex-col items-start gap-5"
+            className="max-w-2xl flex flex-col items-start gap-4 sm:gap-5"
           >
+            {/* Mobile Sky Preview Toggle */}
+            <div
+              role="group"
+              aria-label="Preview Hero Sky Atmosphere"
+              className="flex sm:hidden items-center gap-1 p-1 rounded-full ivory-card border border-champagne-gold/50"
+            >
+              {(
+                [
+                  { id: 'day', icon: 'light_mode', label: 'Day' },
+                  { id: 'sunset', icon: 'wb_twilight', label: 'Sunset' },
+                  { id: 'night', icon: 'dark_mode', label: 'Night' },
+                ] as Array<{ id: TimeOfDay; icon: string; label: string }>
+              ).map((m) => {
+                const active = heroSky === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setHeroSky(m.id)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-label text-[11px] font-bold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-primary text-on-primary shadow-sm'
+                        : 'text-on-surface-variant hover:text-primary'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                      {m.icon}
+                    </span>
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Availability & Location Badge */}
-            <div className="ivory-card inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-champagne-gold/50">
-              <span className="relative flex h-2 w-2">
+            <div className="ivory-card inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-champagne-gold/50 max-w-full">
+              <span className="relative flex h-2 w-2 shrink-0">
                 <span className="hotspot-ring absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
               </span>
-              <span className="font-label text-xs font-bold text-on-surface tracking-wide">
-                Bengaluru, India · Open to Cloud, DevOps & Web Collaborations
+              <span className="font-label text-[11px] sm:text-xs font-bold text-on-surface tracking-wide truncate">
+                Bengaluru · Open to Cloud & DevOps Roles
               </span>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <span className="font-mono text-xs uppercase tracking-[0.26em] text-primary">
+            <div className="flex flex-col gap-1.5 sm:gap-2">
+              <span className="font-mono text-[10px] sm:text-xs uppercase tracking-[0.22em] text-primary">
                 Aether — Interactive Digital Sanctuary
               </span>
-              <h1 className="font-display text-5xl sm:text-7xl sm:leading-[1.04] tracking-tight text-on-surface font-medium uppercase text-balance">
+              <h1 className="font-display text-4xl sm:text-7xl leading-[1.06] sm:leading-[1.04] tracking-tight text-on-surface font-medium uppercase text-balance">
                 Arjun Jayraj
               </h1>
-              <p className="font-headline text-2xl sm:text-3xl italic text-on-surface/90 font-semibold">
+              <p className="font-headline text-xl sm:text-3xl italic text-on-surface/90 font-semibold">
                 Exploring Ideas. Building Possibilities.
               </p>
             </div>
@@ -606,11 +642,11 @@ export function SanctuaryHomeView({
             </p>
 
             {/* Primary CTA Row */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => onEnterWorld(null, heroSky)}
-                className="group inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-primary text-on-primary font-label text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-on-primary-container hover:-translate-y-0.5 transition-all shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+                className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-primary text-on-primary font-label text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-on-primary-container hover:-translate-y-0.5 transition-all shadow-md whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base" aria-hidden="true">
                   public
@@ -624,27 +660,29 @@ export function SanctuaryHomeView({
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigateView('gallery')}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full ivory-card border border-champagne-gold/55 text-on-surface font-label text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-primary-container hover:-translate-y-0.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-base text-primary" aria-hidden="true">
-                  museum
-                </span>
-                <span>Explore Projects</span>
-              </button>
+              <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigateView('gallery')}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-6 py-3 rounded-full ivory-card border border-champagne-gold/55 text-on-surface font-label text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-primary-container hover:-translate-y-0.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-base text-primary" aria-hidden="true">
+                    museum
+                  </span>
+                  <span>Projects</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={onOpenResume}
-                className="inline-flex items-center gap-1.5 px-5 py-3.5 rounded-full ivory-card border border-outline-variant/60 text-on-surface font-label text-xs sm:text-sm font-bold uppercase tracking-wider hover:border-primary hover:text-primary transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-base text-primary" aria-hidden="true">
-                  description
-                </span>
-                <span>Resume / CV</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={onOpenResume}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-3 rounded-full ivory-card border border-outline-variant/60 text-on-surface font-label text-xs sm:text-sm font-bold uppercase tracking-wider hover:border-primary hover:text-primary transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-base text-primary" aria-hidden="true">
+                    description
+                  </span>
+                  <span>Resume / CV</span>
+                </button>
+              </div>
             </div>
           </motion.div>
         </div>
@@ -768,8 +806,8 @@ export function SanctuaryHomeView({
                 <span
                   className={`relative flex items-center justify-center rounded-full transition-all duration-200 border shadow-md ${
                     active
-                      ? 'w-10 h-10 bg-primary text-on-primary border-primary scale-110'
-                      : 'w-8 h-8 ivory-card text-on-surface border-champagne-gold/80 hover:scale-110 hover:border-primary'
+                      ? 'w-9 h-9 sm:w-10 sm:h-10 bg-primary text-on-primary border-primary scale-110'
+                      : 'w-7 h-7 sm:w-8 sm:h-8 ivory-card text-on-surface border-champagne-gold/80 hover:scale-110 hover:border-primary'
                   }`}
                 >
                   {active && (
@@ -837,8 +875,45 @@ export function SanctuaryHomeView({
           </AnimatePresence>
         </div>
 
+        {/* Dedicated Mobile Atlas Preview Card */}
+        <div className="sm:hidden aether-glass-strong rounded-xl border border-champagne-gold/50 p-4 flex flex-col gap-2">
+          <div className="flex items-center gap-2 text-xs font-label text-primary">
+            <span className="material-symbols-outlined text-base" aria-hidden="true">
+              {activeAtlasIsland.icon}
+            </span>
+            <span className="font-mono font-bold">{activeAtlasIsland.number}</span>
+            <span>·</span>
+            <span className="truncate">{activeAtlasIsland.subtitle}</span>
+          </div>
+          <h3 className="font-headline text-xl font-semibold text-on-surface">
+            {activeAtlasIsland.name}
+          </h3>
+          <p className="font-body text-xs text-on-surface-variant leading-relaxed">
+            {activeAtlasIsland.summary}
+          </p>
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => onEnterWorld(activeAtlasIsland.id)}
+              className="px-4 py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>Fly in 3D</span>
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                arrow_forward
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTo(activeAtlasSpot.sectionId)}
+              className="px-3.5 py-1.5 rounded-full bg-surface-container border border-outline-variant/60 text-on-surface font-label text-xs font-bold cursor-pointer"
+            >
+              Jump to Card
+            </button>
+          </div>
+        </div>
+
         {/* Mobile / Accessible Pill Selector Strip */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-2 pb-1">
           {ATLAS_HOTSPOTS.map((spot) => {
             const isl = ISLANDS.find((i) => i.id === spot.id)!;
             const active = activeAtlasId === spot.id;
@@ -879,7 +954,7 @@ export function SanctuaryHomeView({
         >
           <TiltCard
             id="island-home"
-            className="group relative h-full min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
+            className="group relative h-full min-h-[370px] sm:min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-4 sm:p-5"
           >
           <ResilientImage
             src={ARTWORK.homeVista}
@@ -944,7 +1019,7 @@ export function SanctuaryHomeView({
         >
           <TiltCard
             id="island-garden"
-            className="group relative h-full min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-5"
+            className="group relative h-full min-h-[370px] sm:min-h-[430px] rounded-2xl overflow-hidden border border-champagne-gold/35 shadow-sm flex flex-col justify-between p-4 sm:p-5"
           >
           <ResilientImage
             src={ARTWORK.knowledgeGarden}
@@ -1365,7 +1440,7 @@ export function SanctuaryHomeView({
                     placeholder="Name"
                     value={msgName}
                     onChange={(ev) => setMsgName(ev.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/70 text-xs focus:outline-none focus:border-primary"
+                    className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/70 text-[16px] sm:text-xs focus:outline-none focus:border-primary"
                   />
                   <input
                     type="email"
@@ -1373,7 +1448,7 @@ export function SanctuaryHomeView({
                     placeholder="Email"
                     value={msgEmail}
                     onChange={(ev) => setMsgEmail(ev.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/70 text-xs focus:outline-none focus:border-primary"
+                    className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/70 text-[16px] sm:text-xs focus:outline-none focus:border-primary"
                   />
                 </div>
                 <textarea
@@ -1382,7 +1457,7 @@ export function SanctuaryHomeView({
                   placeholder="Share an idea, role, or collaboration..."
                   value={msgBody}
                   onChange={(ev) => setMsgBody(ev.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/70 text-xs focus:outline-none focus:border-primary"
+                  className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/70 text-[16px] sm:text-xs focus:outline-none focus:border-primary"
                 />
                 <button
                   type="submit"
@@ -1725,7 +1800,7 @@ export function SanctuaryHomeView({
             exit={{ opacity: 0, y: 12 }}
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             aria-label="Back to top"
-            className="no-print fixed bottom-18 right-5 z-30 w-10 h-10 rounded-full aether-hud-surface border border-champagne-gold/55 text-primary hover:bg-primary hover:text-on-primary transition-colors shadow-md inline-flex items-center justify-center cursor-pointer"
+            className="no-print fixed bottom-20 right-4 sm:bottom-18 sm:right-5 z-30 w-10 h-10 rounded-full aether-hud-surface border border-champagne-gold/55 text-primary hover:bg-primary hover:text-on-primary transition-colors shadow-md inline-flex items-center justify-center cursor-pointer"
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">
               arrow_upward

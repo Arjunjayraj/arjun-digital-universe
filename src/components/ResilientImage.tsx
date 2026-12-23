@@ -5,6 +5,7 @@ interface ResilientImageProps {
   alt: string;
   className?: string;
   fallbackLabel?: string;
+  priority?: boolean;
 }
 
 export function ResilientImage({
@@ -12,6 +13,7 @@ export function ResilientImage({
   alt,
   className = '',
   fallbackLabel,
+  priority = false,
 }: ResilientImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -36,9 +38,12 @@ export function ResilientImage({
     <img
       src={src}
       alt={alt}
+      loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+      fetchPriority={priority ? 'high' : 'auto'}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={className}
+      className={`bg-surface-container ${className}`}
     />
   );
 }

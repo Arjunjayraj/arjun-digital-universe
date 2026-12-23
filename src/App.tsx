@@ -1,15 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type { AppView, IslandId, TimeOfDay } from './data/portfolioData';
 import { navigateHash, parseHash } from './utils/hashRouter';
 import { aetherAudio } from './audio/aetherAudio';
 import { SanctuaryHomeView } from './views/SanctuaryHomeView';
-import { World3DView } from './views/World3DView';
-import { ProjectGalleryView } from './views/ProjectGalleryView';
-import { ContactPortalView } from './views/ContactPortalView';
-import { CommandPalette } from './components/CommandPalette';
-import { ResumeModal } from './components/ResumeModal';
-import { AetherGuideWidget } from './components/AetherGuideWidget';
+
+// Route-level code splitting: keeps Three.js & secondary screens out of the initial Home bundle
+const World3DView = lazy(() =>
+  import('./views/World3DView').then((m) => ({ default: m.World3DView }))
+);
+const ProjectGalleryView = lazy(() =>
+  import('./views/ProjectGalleryView').then((m) => ({ default: m.ProjectGalleryView }))
+);
+const ContactPortalView = lazy(() =>
+  import('./views/ContactPortalView').then((m) => ({ default: m.ContactPortalView }))
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const ResumeModal = lazy(() =>
+  import('./components/ResumeModal').then((m) => ({ default: m.ResumeModal }))
+);
+const AetherGuideWidget = lazy(() =>
+  import('./components/AetherGuideWidget').then((m) => ({
+    default: m.AetherGuideWidget,
+  }))
+);
+
+function ViewLoadingFallback({ label }: { label: string }) {
+  return (
+    <div className="min-h-screen w-full bg-surface flex flex-col items-center justify-center gap-4">
+      <div className="w-10 h-10 rounded-full border-2 border-champagne-gold/30 border-t-primary animate-spin" />
+      <span className="font-label text-xs uppercase tracking-widest text-primary">
+        {label}
+      </span>
+    </div>
+  );
+}
 
 export default function App() {
   const initialRoute = parseHash(
@@ -83,22 +110,25 @@ export default function App() {
     []
   );
 
-  const handleNavigateView = useCallback((view: AppView, projectTitle?: string) => {
-    if (view === 'contact' && projectTitle) {
-      setContactInitialSubject(projectTitle);
-    } else if (view !== 'contact') {
-      setContactInitialSubject('');
-    }
-    if (view === 'gallery') {
-      setGalleryProjectId(null);
-      navigateHash({ view: 'gallery', island: null, projectId: null });
-    } else if (view === 'world') {
-      navigateHash({ view: 'world', island: worldInitialIsland, projectId: null });
-    } else {
-      navigateHash({ view, island: null, projectId: null });
-    }
-    setActiveView(view);
-  }, [worldInitialIsland]);
+  const handleNavigateView = useCallback(
+    (view: AppView, projectTitle?: string) => {
+      if (view === 'contact' && projectTitle) {
+        setContactInitialSubject(projectTitle);
+      } else if (view !== 'contact') {
+        setContactInitialSubject('');
+      }
+      if (view === 'gallery') {
+        setGalleryProjectId(null);
+        navigateHash({ view: 'gallery', island: null, projectId: null });
+      } else if (view === 'world') {
+        navigateHash({ view: 'world', island: worldInitialIsland, projectId: null });
+      } else {
+        navigateHash({ view, island: null, projectId: null });
+      }
+      setActiveView(view);
+    },
+    [worldInitialIsland]
+  );
 
   const handleOpenProject = useCallback((projectId: string) => {
     setGalleryProjectId(projectId);
@@ -128,17 +158,19 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25 }}
             >
-              <World3DView
-                initialIsland={worldInitialIsland}
-                initialTimeOfDay={worldInitialSky}
-                onExitWorld={() => handleNavigateView('sanctuary')}
-                onNavigateView={(view) => handleNavigateView(view)}
-                onOpenCommandPalette={() => setPaletteOpen(true)}
-                onOpenResume={() => setResumeOpen(true)}
-                onNavigateToProject={handleOpenProject}
-                onIslandChange={handleWorldIslandChange}
-                onNotify={notify}
-              />
+              <Suspense fallback={<ViewLoadingFallback label="Awakening 3D Sanctuary..." />}>
+                <World3DView
+                  initialIsland={worldInitialIsland}
+                  initialTimeOfDay={worldInitialSky}
+                  onExitWorld={() => handleNavigateView('sanctuary')}
+                  onNavigateView={(view) => handleNavigateView(view)}
+                  onOpenCommandPalette={() => setPaletteOpen(true)}
+                  onOpenResume={() => setResumeOpen(true)}
+                  onNavigateToProject={handleOpenProject}
+                  onIslandChange={handleWorldIslandChange}
+                  onNotify={notify}
+                />
+              </Suspense>
             </motion.div>
           ) : activeView === 'gallery' ? (
             <motion.div
@@ -148,12 +180,14 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22 }}
             >
-              <ProjectGalleryView
-                onBack={() => handleNavigateView('sanctuary')}
-                onDiscussProject={(title) => handleNavigateView('contact', title)}
-                initialProjectId={galleryProjectId}
-                onSelectProject={handleGalleryProjectChange}
-              />
+              <Suspense fallback={<ViewLoadingFallback label="Opening Project Gallery..." />}>
+                <ProjectGalleryView
+                  onBack={() => handleNavigateView('sanctuary')}
+                  onDiscussProject={(title) => handleNavigateView('contact', title)}
+                  initialProjectId={galleryProjectId}
+                  onSelectProject={handleGalleryProjectChange}
+                />
+              </Suspense>
             </motion.div>
           ) : activeView === 'contact' ? (
             <motion.div
@@ -163,11 +197,13 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22 }}
             >
-              <ContactPortalView
-                onBack={() => handleNavigateView('sanctuary')}
-                initialSubject={contactInitialSubject}
-                onNotify={notify}
-              />
+              <Suspense fallback={<ViewLoadingFallback label="Opening Contact Portal..." />}>
+                <ContactPortalView
+                  onBack={() => handleNavigateView('sanctuary')}
+                  initialSubject={contactInitialSubject}
+                  onNotify={notify}
+                />
+              </Suspense>
             </motion.div>
           ) : (
             <motion.div
@@ -189,30 +225,41 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Global Overlays */}
-        <CommandPalette
-          open={paletteOpen}
-          onClose={() => setPaletteOpen(false)}
-          onNavigateView={(view) => handleNavigateView(view)}
-          onEnterWorld={handleEnterWorld}
-          onOpenProject={handleOpenProject}
-          onOpenResume={() => setResumeOpen(true)}
-          onNotify={notify}
-        />
+        {/* Lazy Global Overlays: only fetch when opened */}
+        {paletteOpen && (
+          <Suspense fallback={null}>
+            <CommandPalette
+              open={paletteOpen}
+              onClose={() => setPaletteOpen(false)}
+              onNavigateView={(view) => handleNavigateView(view)}
+              onEnterWorld={handleEnterWorld}
+              onOpenProject={handleOpenProject}
+              onOpenResume={() => setResumeOpen(true)}
+              onNotify={notify}
+            />
+          </Suspense>
+        )}
 
-        <ResumeModal
-          open={resumeOpen}
-          onClose={() => setResumeOpen(false)}
-          onNotify={notify}
-        />
+        {resumeOpen && (
+          <Suspense fallback={null}>
+            <ResumeModal
+              open={resumeOpen}
+              onClose={() => setResumeOpen(false)}
+              onNotify={notify}
+            />
+          </Suspense>
+        )}
 
-        <AetherGuideWidget
-          activeView={activeView}
-          onEnterWorld={handleEnterWorld}
-          onNavigateView={(view) => handleNavigateView(view)}
-          onOpenProject={handleOpenProject}
-          onOpenResume={() => setResumeOpen(true)}
-        />
+        <Suspense fallback={null}>
+          <AetherGuideWidget
+            activeView={activeView}
+            hideOnMobile={activeView === 'world' && Boolean(worldInitialIsland)}
+            onEnterWorld={handleEnterWorld}
+            onNavigateView={(view) => handleNavigateView(view)}
+            onOpenProject={handleOpenProject}
+            onOpenResume={() => setResumeOpen(true)}
+          />
+        </Suspense>
 
         {/* Auto-dismiss Toast */}
         <AnimatePresence>

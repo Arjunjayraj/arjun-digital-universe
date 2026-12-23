@@ -403,6 +403,11 @@ export function AetherWorldCanvas({
 
       const width = container.clientWidth || window.innerWidth;
       const height = container.clientHeight || window.innerHeight;
+      const isCompactDevice =
+        width < 768 ||
+        (typeof window !== 'undefined' &&
+          window.matchMedia('(pointer: coarse)').matches);
+      const texSize = isCompactDevice ? 128 : 256;
 
       camera = new THREE.PerspectiveCamera(42, width / height, 0.15, 360);
       const startIsl = stateRef.current.activeIslandId
@@ -430,7 +435,9 @@ export function AetherWorldCanvas({
       renderer.toneMappingExposure = initialPreset.exposure;
       renderer.setSize(width, height);
       renderer.setPixelRatio(
-        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
+        isSoftwareGl
+          ? 1
+          : Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.5 : 2)
       );
       renderer.shadowMap.enabled = !isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -445,7 +452,7 @@ export function AetherWorldCanvas({
       }
 
       const maxAnisotropy = Math.min(
-        8,
+        isCompactDevice ? 4 : 8,
         renderer.capabilities.getMaxAnisotropy() || 1
       );
 
@@ -490,19 +497,37 @@ export function AetherWorldCanvas({
       const sparkleTex = trackTex(createSparkleTexture());
       const petalTex = trackTex(createPetalTexture());
       const cloudTex = trackTex(createSoftCloudTexture());
-      const waterfallTex = trackTex(createRealisticWaterfallTexture(maxAnisotropy));
-      const waterNormal = trackTex(createWaterNormalMap(maxAnisotropy, 6, 6));
-      const poolNormal = trackTex(createWaterNormalMap(maxAnisotropy, 2, 2));
+      const waterfallTex = trackTex(
+        createRealisticWaterfallTexture(maxAnisotropy, texSize)
+      );
+      const waterNormal = trackTex(
+        createWaterNormalMap(maxAnisotropy, 6, 6, isCompactDevice ? 96 : 128)
+      );
+      const poolNormal = trackTex(
+        createWaterNormalMap(maxAnisotropy, 2, 2, isCompactDevice ? 96 : 128)
+      );
 
-      const grassPBR = createMeadowGrassPBR(maxAnisotropy, 3, 3);
-      const cliffPBR = createCliffRockPBR(maxAnisotropy, 2, 1);
-      const limestonePBR = createLimestonePBR(maxAnisotropy, 2, 2);
-      const castleFacadePBR = createCastleFacadePBR(maxAnisotropy, 2, 2);
-      const cobblePBR = createCobblestonePBR(maxAnisotropy, 3, 3);
+      const grassPBR = createMeadowGrassPBR(maxAnisotropy, 3, 3, texSize);
+      const cliffPBR = createCliffRockPBR(maxAnisotropy, 2, 1, texSize);
+      const limestonePBR = createLimestonePBR(maxAnisotropy, 2, 2, texSize);
+      const castleFacadePBR = createCastleFacadePBR(maxAnisotropy, 2, 2, texSize);
+      const cobblePBR = createCobblestonePBR(maxAnisotropy, 3, 3, texSize);
       const gothicWinTex = trackTex(createGothicWindowTexture());
-      const champagneRoofPBR = createRoofTilePBR(maxAnisotropy, 'champagne', 3, 2);
-      const slateRoofPBR = createRoofTilePBR(maxAnisotropy, 'slate', 3, 2);
-      const barkPBR = createBarkPBR(maxAnisotropy);
+      const champagneRoofPBR = createRoofTilePBR(
+        maxAnisotropy,
+        'champagne',
+        3,
+        2,
+        texSize
+      );
+      const slateRoofPBR = createRoofTilePBR(
+        maxAnisotropy,
+        'slate',
+        3,
+        2,
+        texSize
+      );
+      const barkPBR = createBarkPBR(maxAnisotropy, isCompactDevice ? 96 : 128);
       disposables.push(
         { dispose: () => disposePBRSet(grassPBR) },
         { dispose: () => disposePBRSet(cliffPBR) },
@@ -631,7 +656,7 @@ export function AetherWorldCanvas({
       scene.add(new THREE.Mesh(skyGeo, skyMat));
 
       // 3D Starfield
-      const starCount = 460;
+      const starCount = isCompactDevice ? 220 : 420;
       const starGeo = trackGeo(new THREE.BufferGeometry());
       const starPos = new Float32Array(starCount * 3);
       for (let i = 0; i < starCount; i++) {
@@ -711,8 +736,8 @@ export function AetherWorldCanvas({
       );
       sunLight.position.set(-38, 34, 24);
       sunLight.castShadow = !isSoftwareGl;
-      sunLight.shadow.mapSize.width = 2048;
-      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.mapSize.width = isCompactDevice ? 1024 : 2048;
+      sunLight.shadow.mapSize.height = isCompactDevice ? 1024 : 2048;
       sunLight.shadow.camera.near = 6;
       sunLight.shadow.camera.far = 140;
       const d = 42;
@@ -3098,7 +3123,8 @@ export function AetherWorldCanvas({
           depthWrite: false,
         })
       );
-      for (let i = 0; i < 88; i++) {
+      const cloudCount = isCompactDevice ? 44 : 80;
+      for (let i = 0; i < cloudCount; i++) {
         const sp = new THREE.Sprite(sharedCloudMat);
         const angle = seededNoise(i * 11.3) * Math.PI * 2;
         const dist = 6 + seededNoise(i * 13.7) * 76;
@@ -3119,7 +3145,7 @@ export function AetherWorldCanvas({
       // -----------------------------------------------------------------------
       // ATMOSPHERIC DUST MOTES, BLOSSOM PETALS, FIREFLIES & BIRDS
       // -----------------------------------------------------------------------
-      const moteCount = 150;
+      const moteCount = isCompactDevice ? 70 : 140;
       const moteGeo = trackGeo(new THREE.BufferGeometry());
       const motePos = new Float32Array(moteCount * 3);
       for (let i = 0; i < moteCount; i++) {
@@ -3142,7 +3168,7 @@ export function AetherWorldCanvas({
       const particles = new THREE.Points(moteGeo, moteMat);
       scene.add(particles);
 
-      const petalCount = 110;
+      const petalCount = isCompactDevice ? 50 : 100;
       const petalGeo = trackGeo(new THREE.BufferGeometry());
       const petalPos = new Float32Array(petalCount * 3);
       for (let i = 0; i < petalCount; i++) {
@@ -3314,7 +3340,7 @@ export function AetherWorldCanvas({
       };
       window.addEventListener('resize', onResize);
 
-      if (!isSoftwareGl) {
+      if (!isSoftwareGl && !isCompactDevice) {
         renderer.compile(scene, camera);
       }
 

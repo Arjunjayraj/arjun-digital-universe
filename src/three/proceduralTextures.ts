@@ -92,9 +92,9 @@ function clampByte(n: number): number {
 export function createLimestonePBR(
   anisotropy: number,
   repeatX = 2,
-  repeatY = 2
+  repeatY = 2,
+  size = 256
 ): PBRTextureSet {
-  const size = 512;
   const [albedoC, aCtx] = makeCanvas(size);
   const [bumpC, bCtx] = makeCanvas(size);
   const [roughC, rCtx] = makeCanvas(size);
@@ -103,6 +103,7 @@ export function createLimestonePBR(
   const bImg = bCtx.createImageData(size, size);
   const rImg = rCtx.createImageData(size, size);
 
+  const mortarW = Math.max(1, size * 0.0044);
   const rows = 8;
   const cols = 4;
   const rowH = size / rows;
@@ -125,8 +126,8 @@ export function createLimestonePBR(
       const nPore = fbm(u, v, 32, 2, 53);
       const travertineStreak = fbm(u * 0.5, v * 2.0, 12, 3, 91);
 
-      const inMortarY = localY < 2.2 || localY > rowH - 2.2;
-      const inMortarX = localX < 2.2 || localX > colW - 2.2;
+      const inMortarY = localY < mortarW || localY > rowH - mortarW;
+      const inMortarX = localX < mortarW || localX > colW - mortarW;
       const isMortar = inMortarX || inMortarY;
       const bevelY = Math.min(localY, rowH - localY) / 7;
       const bevelX = Math.min(localX, colW - localX) / 7;
@@ -196,9 +197,9 @@ export function createLimestonePBR(
 export function createMeadowGrassPBR(
   anisotropy: number,
   repeatX = 3,
-  repeatY = 3
+  repeatY = 3,
+  size = 256
 ): PBRTextureSet {
-  const size = 512;
   const [albedoC, aCtx] = makeCanvas(size);
   const [bumpC, bCtx] = makeCanvas(size);
 
@@ -245,10 +246,11 @@ export function createMeadowGrassPBR(
   aCtx.putImageData(aImg, 0, 0);
   bCtx.putImageData(bImg, 0, 0);
 
-  // Fine organic blade strokes layered across albedo & bump
+  // Fine organic blade strokes layered across albedo & bump (scaled to texture resolution)
   aCtx.lineWidth = 1;
   bCtx.lineWidth = 1;
-  for (let i = 0; i < 3200; i++) {
+  const bladeCount = Math.round(size * 3.5);
+  for (let i = 0; i < bladeCount; i++) {
     const x = hash2(i, 1, 7) * size;
     const y = hash2(i, 2, 13) * size;
     const dx = (hash2(i, 3, 19) - 0.5) * 5;
@@ -284,9 +286,9 @@ export function createMeadowGrassPBR(
 export function createCliffRockPBR(
   anisotropy: number,
   repeatX = 2,
-  repeatY = 1
+  repeatY = 1,
+  size = 256
 ): PBRTextureSet {
-  const size = 512;
   const [albedoC, aCtx] = makeCanvas(size);
   const [bumpC, bCtx] = makeCanvas(size);
   const [roughC, rCtx] = makeCanvas(size);
@@ -366,9 +368,9 @@ export function createRoofTilePBR(
   anisotropy: number,
   style: 'champagne' | 'slate',
   repeatX = 3,
-  repeatY = 2
+  repeatY = 2,
+  size = 256
 ): PBRTextureSet {
-  const size = 512;
   const [albedoC, aCtx] = makeCanvas(size);
   const [bumpC, bCtx] = makeCanvas(size);
 
@@ -436,8 +438,7 @@ export function createRoofTilePBR(
 /**
  * Natural vertical furrowed tree bark albedo & bump map.
  */
-export function createBarkPBR(anisotropy: number): PBRTextureSet {
-  const size = 256;
+export function createBarkPBR(anisotropy: number, size = 128): PBRTextureSet {
   const [albedoC, aCtx] = makeCanvas(size);
   const [bumpC, bCtx] = makeCanvas(size);
 
@@ -484,9 +485,9 @@ export function createBarkPBR(anisotropy: number): PBRTextureSet {
 export function createWaterNormalMap(
   anisotropy: number,
   repeatX = 4,
-  repeatY = 4
+  repeatY = 4,
+  size = 128
 ): THREE.CanvasTexture {
-  const size = 256;
   const [canvas, ctx] = makeCanvas(size);
   const img = ctx.createImageData(size, size);
 
@@ -532,9 +533,9 @@ export function createWaterNormalMap(
  * Translucent aerated whitewater cascade texture with feathered foam edges.
  */
 export function createRealisticWaterfallTexture(
-  anisotropy: number
+  anisotropy: number,
+  size = 256
 ): THREE.CanvasTexture {
-  const size = 512;
   const [canvas, ctx] = makeCanvas(size);
   const img = ctx.createImageData(size, size);
 
@@ -606,9 +607,9 @@ export function createSoftCloudTexture(): THREE.CanvasTexture {
 export function createCastleFacadePBR(
   anisotropy: number,
   repeatX = 2,
-  repeatY = 2
+  repeatY = 2,
+  size = 256
 ): PBRTextureSet {
-  const size = 512;
   const [albedoC, aCtx] = makeCanvas(size);
   const [bumpC, bCtx] = makeCanvas(size);
   const [roughC, rCtx] = makeCanvas(size);
@@ -617,6 +618,7 @@ export function createCastleFacadePBR(
   const bImg = bCtx.createImageData(size, size);
   const rImg = rCtx.createImageData(size, size);
 
+  const mortarF = Math.max(1, size * 0.0038);
   const rows = 12;
   const cols = 6;
   const rowH = size / rows;
@@ -638,8 +640,8 @@ export function createCastleFacadePBR(
       const blockTint = (hash2(col, row, 43) - 0.5) * 14;
       const nFine = fbm(u, v, 24, 3, 71);
       const streak = fbm(u * 0.6, v * 2.2, 10, 3, 109);
-      const inMortarY = localY < 1.8 || localY > rowH - 1.8;
-      const inMortarX = !isStringcourse && (localX < 1.8 || localX > colW - 1.8);
+      const inMortarY = localY < mortarF || localY > rowH - mortarF;
+      const inMortarX = !isStringcourse && (localX < mortarF || localX > colW - mortarF);
       const mortar = inMortarX || inMortarY;
 
       let r = 240 + blockTint + (nFine - 0.5) * 16 + (streak - 0.5) * 10;
@@ -707,9 +709,9 @@ export function createCastleFacadePBR(
 export function createCobblestonePBR(
   anisotropy: number,
   repeatX = 3,
-  repeatY = 3
+  repeatY = 3,
+  size = 256
 ): PBRTextureSet {
-  const size = 512;
   const [albedoC, aCtx] = makeCanvas(size);
   const [bumpC, bCtx] = makeCanvas(size);
   const [roughC, rCtx] = makeCanvas(size);
@@ -742,7 +744,8 @@ export function createCobblestonePBR(
       const dx = Math.min(lx, colW - lx);
       const dy = Math.min(ly, rowH - ly);
       const edge = Math.min(dx, dy);
-      const isGrout = edge < 2.8;
+      const groutW = Math.max(1, size * 0.0055);
+  const isGrout = edge < groutW;
       const dome = Math.min(1, edge / 9);
 
       let r = 214 + tint + (grain - 0.5) * 18;

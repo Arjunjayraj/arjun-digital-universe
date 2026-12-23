@@ -11,6 +11,7 @@ import {
 
 interface AetherGuideWidgetProps {
   activeView: AppView;
+  hideOnMobile?: boolean;
   onEnterWorld: (island: IslandId | null) => void;
   onNavigateView: (view: AppView) => void;
   onOpenProject: (projectId: string) => void;
@@ -38,6 +39,7 @@ const QUICK_PROMPTS = [
 
 export function AetherGuideWidget({
   activeView,
+  hideOnMobile = false,
   onEnterWorld,
   onNavigateView,
   onOpenProject,
@@ -369,14 +371,18 @@ export function AetherGuideWidget({
     sendQuery(input);
   };
 
-  // Shift left on desktop while in 3D World so it never collides with the right Island drawer
+  // Shift neatly above mobile island dock in 3D World, and optionally hide when mobile sheet is open
   const positionClass =
     activeView === 'world'
       ? 'bottom-20 right-4 lg:bottom-5 lg:right-5'
-      : 'bottom-5 right-5';
+      : 'bottom-4 right-4 sm:bottom-5 sm:right-5';
 
   return (
-    <div className={`no-print fixed z-40 ${positionClass} flex flex-col items-end gap-3`}>
+    <div
+      className={`no-print fixed z-40 ${positionClass} ${
+        hideOnMobile ? 'hidden lg:flex' : 'flex'
+      } flex-col items-end gap-3`}
+    >
       <AnimatePresence>
         {open && (
           <motion.section
@@ -385,7 +391,7 @@ export function AetherGuideWidget({
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.2 }}
             aria-label="Aether Guide Assistant"
-            className="w-[90vw] max-w-sm h-[420px] aether-glass-strong rounded-lg border border-champagne-gold/55 shadow-2xl flex flex-col overflow-hidden"
+            className="w-[92vw] max-w-sm h-[420px] max-h-[70vh] aether-glass-strong rounded-lg border border-champagne-gold/55 shadow-2xl flex flex-col overflow-hidden"
           >
             <header className="px-4 py-3 bg-surface border-b border-outline-variant/40 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -476,7 +482,7 @@ export function AetherGuideWidget({
                 value={input}
                 onChange={(ev) => setInput(ev.target.value)}
                 placeholder="Ask about skills, projects, MMA..."
-                className="flex-1 px-3 py-2 rounded-full bg-surface-container-low border border-outline-variant/60 font-body text-xs text-on-surface focus:outline-none focus:border-primary"
+                className="flex-1 px-3 py-2 rounded-full bg-surface-container-low border border-outline-variant/60 font-body text-[16px] sm:text-xs text-on-surface focus:outline-none focus:border-primary"
               />
               <button
                 type="submit"
@@ -497,12 +503,12 @@ export function AetherGuideWidget({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={open ? 'Close Aether Guide' : 'Ask Aether Guide'}
-        className="aether-hud-surface inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-champagne-gold/60 shadow-lg hover:border-primary hover:bg-primary-container transition-colors cursor-pointer"
+        className="aether-hud-surface inline-flex items-center justify-center gap-2 w-12 h-12 sm:w-auto sm:h-auto sm:px-4 sm:py-2.5 rounded-full border border-champagne-gold/60 shadow-lg hover:border-primary hover:bg-primary-container transition-colors cursor-pointer"
       >
         <span className="material-symbols-outlined text-primary text-lg" aria-hidden="true">
           {open ? 'close' : 'auto_awesome'}
         </span>
-        <span className="font-label text-xs font-bold text-on-surface whitespace-nowrap">
+        <span className="hidden sm:inline font-label text-xs font-bold text-on-surface whitespace-nowrap">
           {open ? 'Close Guide' : 'Ask Aether'}
         </span>
       </button>

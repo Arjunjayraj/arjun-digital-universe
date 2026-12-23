@@ -260,13 +260,13 @@ export function LiveTerminalCard({
       </div>
 
       {/* Quick Command Chips */}
-      <div className="px-3.5 py-2.5 bg-[#221F1A] border-b border-white/10 flex flex-wrap gap-1.5">
+      <div className="px-3.5 py-2.5 bg-[#221F1A] border-b border-white/10 flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5">
         {QUICK_COMMANDS.map((qc) => (
           <button
             key={qc}
             type="button"
             onClick={() => runCommand(qc)}
-            className="px-2.5 py-1 rounded-full bg-white/5 hover:bg-[#D2AD6C]/20 border border-[#D2AD6C]/35 font-mono text-[11px] text-[#E6D4B0] transition-colors cursor-pointer"
+            className="px-2.5 py-1 rounded-full bg-white/5 hover:bg-[#D2AD6C]/20 border border-[#D2AD6C]/35 font-mono text-[11px] text-[#E6D4B0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             $ {qc}
           </button>
@@ -310,7 +310,8 @@ export function LiveTerminalCard({
         className="px-4 py-3 bg-[#26231E] border-t border-white/10 flex items-center gap-2"
       >
         <span className="font-mono text-xs text-[#D2AD6C] shrink-0">
-          arjun@aether:~$
+          <span className="sm:hidden">~$</span>
+          <span className="hidden sm:inline">arjun@aether:~$</span>
         </span>
         <input
           type="text"
@@ -318,7 +319,7 @@ export function LiveTerminalCard({
           onChange={(ev) => setInput(ev.target.value)}
           placeholder='type "help" or "deploy aether"'
           aria-label="Interactive terminal command input"
-          className="flex-1 bg-transparent font-mono text-xs text-[#F7F2E6] placeholder:text-[#8E8575] focus:outline-none min-w-0"
+          className="flex-1 bg-transparent font-mono text-[16px] sm:text-xs text-[#F7F2E6] placeholder:text-[#8E8575] focus:outline-none min-w-0"
         />
         <button
           type="submit"

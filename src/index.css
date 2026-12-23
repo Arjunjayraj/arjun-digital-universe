@@ -206,6 +206,27 @@
   opacity: 1;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .hero-editorial-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(248, 245, 239, 0.88) 0%,
+      rgba(248, 245, 239, 0.82) 48%,
+      rgba(248, 245, 239, 0.56) 76%,
+      rgba(248, 245, 239, 0.94) 100%
+    );
+  }
+}
+
 @keyframes gentleFloat {
   0%,
   100% {

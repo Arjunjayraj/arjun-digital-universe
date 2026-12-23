@@ -284,7 +284,7 @@ export function World3DView({
             onClick={toggleTour}
             aria-pressed={tourActive}
             title="Cinematic Auto-Tour (T)"
-            className={`aether-hud-surface inline-flex items-center gap-1.5 px-3 h-10 rounded-full border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`hidden sm:inline-flex aether-hud-surface items-center gap-1.5 px-3 h-10 rounded-full border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               tourActive
                 ? 'bg-primary text-on-primary border-primary'
                 : 'border-outline-variant/60 text-on-surface hover:border-champagne-gold'
@@ -310,7 +310,7 @@ export function World3DView({
             aria-pressed={audioEnabled}
             title={audioEnabled ? 'Mute Ambient Sound (M)' : 'Enable Ambient Sound (M)'}
             aria-label={audioEnabled ? 'Mute Ambient Sound' : 'Enable Ambient Sound'}
-            className={`aether-hud-surface inline-flex items-center justify-center w-10 h-10 rounded-full border transition-colors cursor-pointer ${
+            className={`hidden sm:inline-flex aether-hud-surface items-center justify-center w-10 h-10 rounded-full border transition-colors cursor-pointer ${
               audioEnabled
                 ? 'border-primary bg-primary-container text-primary'
                 : 'border-outline-variant/60 text-on-surface hover:border-champagne-gold'
@@ -507,12 +507,73 @@ export function World3DView({
         </aside>
       )}
 
-      {/* MOBILE DRAWER MENU */}
+      {/* MOBILE DRAWER MENU (includes Quick Controls + 6 Islands) */}
       {mobileMenuOpen && (
         <nav
           aria-label="Island Locations"
-          className="lg:hidden fixed inset-x-4 top-20 z-30 aether-hud-surface rounded-lg border border-champagne-gold/40 p-4 flex flex-col gap-1"
+          className="lg:hidden fixed inset-x-4 top-20 z-30 aether-hud-surface rounded-lg border border-champagne-gold/45 p-4 flex flex-col gap-2 shadow-xl max-h-[76vh] overflow-y-auto"
         >
+          <div className="grid grid-cols-3 gap-1.5 pb-2 border-b border-outline-variant/35">
+            <button
+              type="button"
+              onClick={() => {
+                toggleTour();
+                setMobileMenuOpen(false);
+              }}
+              className={`px-2 py-2 rounded-xl border font-label text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                tourActive
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface-container border-outline-variant/50 text-on-surface'
+              }`}
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                {tourActive ? 'stop_circle' : 'play_circle'}
+              </span>
+              <span>{tourActive ? 'Stop' : 'Tour'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleAudio}
+              className={`px-2 py-2 rounded-xl border font-label text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                audioEnabled
+                  ? 'bg-primary-container border-primary text-primary'
+                  : 'bg-surface-container border-outline-variant/50 text-on-surface'
+              }`}
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                {audioEnabled ? 'volume_up' : 'volume_off'}
+              </span>
+              <span>{audioEnabled ? 'On' : 'Sound'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenCommandPalette();
+              }}
+              className="px-2 py-2 rounded-xl border bg-surface-container border-outline-variant/50 text-on-surface font-label text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm text-primary" aria-hidden="true">
+                search
+              </span>
+              <span>Jump</span>
+            </button>
+          </div>
+          {activeIslandId && (
+            <button
+              type="button"
+              onClick={() => {
+                selectIsland(null, false);
+                setMobileMenuOpen(false);
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-primary-container/70 border border-champagne-gold/40 font-label text-xs font-bold text-primary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                public
+              </span>
+              <span>Return to Sky Overview</span>
+            </button>
+          )}
           {ISLANDS.map((isl) => (
             <button
               key={isl.id}
@@ -755,13 +816,24 @@ export function World3DView({
         )}
 
         {!activeIsland && !tourActive && (
-          <div className="lg:hidden aether-hud-surface pointer-events-auto px-4 py-1.5 rounded-full border border-champagne-gold/35 flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-base" aria-hidden="true">
-              touch_app
-            </span>
-            <span className="font-label text-xs text-on-surface">
-              Tap any island or open menu
-            </span>
+          <div className="lg:hidden pointer-events-auto w-full max-w-full overflow-x-auto no-scrollbar px-1">
+            <div className="inline-flex items-center gap-1.5 aether-hud-surface p-1.5 rounded-full border border-champagne-gold/40">
+              {ISLANDS.map((isl) => (
+                <button
+                  key={isl.id}
+                  type="button"
+                  onClick={() => selectIsland(isl.id)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-on-surface hover:bg-primary-container/70 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm text-primary" aria-hidden="true">
+                    {isl.icon}
+                  </span>
+                  <span className="font-label text-xs font-bold">
+                    {isl.shortName}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </nav>

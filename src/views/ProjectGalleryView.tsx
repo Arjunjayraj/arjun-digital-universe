@@ -67,6 +67,11 @@ export function ProjectGalleryView({
   const handleSelect = (proj: ProjectItem) => {
     setSelectedProject(proj);
     onSelectProject?.(proj.id);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      document
+        .getElementById('project-inspector')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
 
   return (
@@ -112,7 +117,7 @@ export function ProjectGalleryView({
                 onChange={(ev) => setSearchQuery(ev.target.value)}
                 placeholder="Search stack or project..."
                 aria-label="Search projects"
-                className="pl-9 pr-3 py-1.5 w-48 sm:w-56 rounded-full bg-surface-container-low/90 border border-outline-variant/60 font-body text-xs text-on-surface focus:outline-none focus:border-primary"
+                className="pl-9 pr-3 py-2 sm:py-1.5 w-full sm:w-56 rounded-full bg-surface-container-low/90 border border-outline-variant/60 font-body text-[16px] sm:text-xs text-on-surface focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -145,7 +150,7 @@ export function ProjectGalleryView({
         {/* Left: Project Cards Grid (7 cols) */}
         <section
           aria-label="Project Collection"
-          className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch"
+          className="order-2 lg:order-1 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch"
         >
           {visibleProjects.length === 0 ? (
             <div className="sm:col-span-2 p-10 rounded-lg aether-glass border border-champagne-gold/35 flex flex-col items-center justify-center gap-3 text-center">
@@ -222,14 +227,15 @@ export function ProjectGalleryView({
           )}
         </section>
 
-        {/* Right: Live 3D Artifact Inspector (5 cols) */}
+        {/* Right: Live 3D Artifact Inspector (5 cols) — shown first on mobile */}
         <motion.aside
+          id="project-inspector"
           key={selectedProject.id}
           initial={{ opacity: 0.5, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
           aria-label="Selected Project Inspector"
-          className="lg:col-span-5 lg:sticky lg:top-24 aether-glass rounded-lg border border-champagne-gold/45 p-6 flex flex-col gap-4"
+          className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-24 aether-glass rounded-lg border border-champagne-gold/45 p-5 sm:p-6 flex flex-col gap-4 scroll-mt-24"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-col gap-1">
