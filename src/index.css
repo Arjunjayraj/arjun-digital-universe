@@ -115,6 +115,53 @@
   );
 }
 
+.hero-editorial-scrim {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(248, 245, 239, 0.96) 0%,
+      rgba(248, 245, 239, 0.88) 38%,
+      rgba(248, 245, 239, 0.32) 64%,
+      rgba(248, 245, 239, 0.04) 86%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(248, 245, 239, 0.28) 0%,
+      rgba(248, 245, 239, 0) 26%,
+      rgba(248, 245, 239, 0) 68%,
+      rgba(248, 245, 239, 0.92) 100%
+    );
+}
+
+.card-editorial-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 21, 16, 0.42) 0%,
+    rgba(24, 21, 16, 0.06) 36%,
+    rgba(24, 21, 16, 0.18) 64%,
+    rgba(24, 21, 16, 0.48) 100%
+  );
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.78;
+  }
+  70% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.hotspot-ring {
+  animation: pulseRing 2.6s ease-out infinite;
+}
+
 @keyframes gentleFloat {
   0%,
   100% {
@@ -130,7 +177,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-float-slow {
+  .animate-float-slow,
+  .hotspot-ring {
     animation: none !important;
   }
   html {

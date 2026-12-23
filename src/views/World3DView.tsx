@@ -13,6 +13,7 @@ import { IslandPanelContent } from '../components/IslandPanelContent';
 
 interface World3DViewProps {
   initialIsland: IslandId | null;
+  initialTimeOfDay?: TimeOfDay;
   onExitWorld: () => void;
   onNavigateView: (view: AppView) => void;
   onOpenCommandPalette: () => void;
@@ -30,6 +31,7 @@ const SKY_MODES: Array<{ id: TimeOfDay; icon: string; label: string }> = [
 
 export function World3DView({
   initialIsland,
+  initialTimeOfDay = 'day',
   onExitWorld,
   onNavigateView,
   onOpenCommandPalette,
@@ -46,7 +48,7 @@ export function World3DView({
   const [hoveredIslandId, setHoveredIslandId] = useState<IslandId | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('day');
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(initialTimeOfDay);
   const [tourActive, setTourActive] = useState(false);
   const [tourStopId, setTourStopId] = useState<IslandId>(
     initialIsland || ISLANDS[0].id
@@ -74,6 +76,10 @@ export function World3DView({
       setSelectedSkillIdx(null);
     }
   }, [initialIsland]);
+
+  useEffect(() => {
+    setTimeOfDay(initialTimeOfDay);
+  }, [initialTimeOfDay]);
 
   useEffect(() => {
     aetherAudio.setMood(timeOfDay);

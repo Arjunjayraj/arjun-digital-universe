@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import type { AppView, IslandId } from './data/portfolioData';
+import type { AppView, IslandId, TimeOfDay } from './data/portfolioData';
 import { navigateHash, parseHash } from './utils/hashRouter';
 import { aetherAudio } from './audio/aetherAudio';
 import { SanctuaryHomeView } from './views/SanctuaryHomeView';
@@ -19,6 +19,7 @@ export default function App() {
   const [worldInitialIsland, setWorldInitialIsland] = useState<IslandId | null>(
     initialRoute.island
   );
+  const [worldInitialSky, setWorldInitialSky] = useState<TimeOfDay>('day');
   const [galleryProjectId, setGalleryProjectId] = useState<string | null>(
     initialRoute.projectId
   );
@@ -72,11 +73,15 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeView]);
 
-  const handleEnterWorld = useCallback((initialIsland: IslandId | null = null) => {
-    setWorldInitialIsland(initialIsland);
-    setActiveView('world');
-    navigateHash({ view: 'world', island: initialIsland, projectId: null });
-  }, []);
+  const handleEnterWorld = useCallback(
+    (initialIsland: IslandId | null = null, initialSky?: TimeOfDay) => {
+      setWorldInitialIsland(initialIsland);
+      if (initialSky) setWorldInitialSky(initialSky);
+      setActiveView('world');
+      navigateHash({ view: 'world', island: initialIsland, projectId: null });
+    },
+    []
+  );
 
   const handleNavigateView = useCallback((view: AppView, projectTitle?: string) => {
     if (view === 'contact' && projectTitle) {
@@ -125,6 +130,7 @@ export default function App() {
             >
               <World3DView
                 initialIsland={worldInitialIsland}
+                initialTimeOfDay={worldInitialSky}
                 onExitWorld={() => handleNavigateView('sanctuary')}
                 onNavigateView={(view) => handleNavigateView(view)}
                 onOpenCommandPalette={() => setPaletteOpen(true)}
