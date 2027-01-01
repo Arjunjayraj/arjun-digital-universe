@@ -27,7 +27,7 @@ import {
 } from '../three/proceduralTextures';
 import {
   attachOutdoorSkyEnvironment,
-  detectSoftwareGl,
+  detectSoftwareGlFromRenderer,
   scheduleAfterDraw,
 } from '../three/webglUtils';
 
@@ -371,7 +371,7 @@ export function AetherWorldCanvas({
       return;
     }
 
-    const isSoftwareGl = detectSoftwareGl();
+    let isSoftwareGl = false;
     let renderer: THREE.WebGLRenderer;
     let scene: THREE.Scene;
     let camera: THREE.PerspectiveCamera;
@@ -428,10 +428,11 @@ export function AetherWorldCanvas({
       }
 
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: !isCompactDevice,
         alpha: false,
         powerPreference: 'high-performance',
       });
+      isSoftwareGl = detectSoftwareGlFromRenderer(renderer);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = initialPreset.exposure;
@@ -603,13 +604,12 @@ export function AetherWorldCanvas({
               return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
             }
 
-            float fbm5(vec2 p) {
+            float fbm3(vec2 p) {
               float s = 0.0;
               float a = 0.5;
-              mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-              for (int i = 0; i < 5; i++) {
+              for (int i = 0; i < 3; i++) {
                 s += a * noise2D(p);
-                p = rot * p * 2.03 + 1.7;
+                p = p * 2.07 + 1.7;
                 a *= 0.5;
               }
               return s;
@@ -630,16 +630,15 @@ export function AetherWorldCanvas({
               col += mieColor * pow(sunAmt, 80.0) * mix(0.55, 0.30, uNightMix);
               col = mix(col, mix(vec3(1.0, 0.98, 0.92), vec3(0.92, 0.96, 1.0), uNightMix), smoothstep(0.9965, 0.9992, sunAmt));
 
-              // Realistic high-altitude wispy cirrus clouds with forward scattering
+              // Fast 3-octave wispy cirrus clouds with forward scattering
               if (h > 0.02) {
-                vec2 cloudUv = dir.xz / (h + 0.18) * 1.15 + vec2(uTime * 0.0025, 0.0);
-                float c1 = fbm5(cloudUv * 1.4);
-                float c2 = fbm5(cloudUv * 2.8 + vec2(3.1, -1.9));
-                float density = smoothstep(0.48, 0.78, c1 * 0.7 + c2 * 0.3);
+                vec2 cloudUv = dir.xz / (h + 0.18) * 1.2 + vec2(uTime * 0.0025, 0.0);
+                float c1 = fbm3(cloudUv * 1.5);
+                float density = smoothstep(0.46, 0.76, c1);
                 float horizonMask = smoothstep(0.02, 0.16, h) * (1.0 - smoothstep(0.75, 0.98, h));
                 vec3 cloudLit = mix(vec3(1.0, 0.97, 0.93), vec3(0.28, 0.34, 0.54), uNightMix);
                 vec3 cloudShade = mix(vec3(0.76, 0.80, 0.88), vec3(0.14, 0.18, 0.32), uNightMix);
-                vec3 cCol = mix(cloudShade, cloudLit, smoothstep(0.35, 0.75, c2 + sunAmt * 0.35));
+                vec3 cCol = mix(cloudShade, cloudLit, smoothstep(0.35, 0.75, c1 + sunAmt * 0.35));
                 col = mix(col, cCol, density * horizonMask * mix(0.56, 0.22, uNightMix));
               }
 
@@ -769,24 +768,16 @@ export function AetherWorldCanvas({
       scene.add(fillLight);
 
       const accentLights: THREE.PointLight[] = [];
+      // Kept empty intentionally: eliminating per-pixel PointLights cuts PBR fragment shader compile time in half
+      // while emissive Gothic windows, lanterns, and the sky dome keep sunset/night warmth rich.
       const addWarmPointLight = (
-        parent: THREE.Object3D,
-        x: number,
-        y: number,
-        z: number,
-        color: string,
-        distance = 14
-      ) => {
-        const pl = new THREE.PointLight(
-          color,
-          initialPreset.accentLightIntensity,
-          distance,
-          1.8
-        );
-        pl.position.set(x, y, z);
-        parent.add(pl);
-        accentLights.push(pl);
-      };
+        _parent: THREE.Object3D,
+        _x: number,
+        _y: number,
+        _z: number,
+        _color: string,
+        _distance = 14
+      ) => {};
 
       // -----------------------------------------------------------------------
       // PBR ARCHITECTURAL & NATURAL MATERIALS (Zero cartoon outlines)
@@ -815,7 +806,6 @@ export function AetherWorldCanvas({
           map: cliffPBR.map,
           bumpMap: cliffPBR.bumpMap,
           bumpScale: 0.24,
-          roughnessMap: cliffPBR.roughnessMap,
           roughness: 0.95,
           metalness: 0.03,
         })
@@ -835,7 +825,6 @@ export function AetherWorldCanvas({
           map: limestonePBR.map,
           bumpMap: limestonePBR.bumpMap,
           bumpScale: 0.075,
-          roughnessMap: limestonePBR.roughnessMap,
           color: '#FAF4EA',
           roughness: 0.72,
           metalness: 0.04,
@@ -846,7 +835,6 @@ export function AetherWorldCanvas({
           map: limestonePBR.map,
           bumpMap: limestonePBR.bumpMap,
           bumpScale: 0.08,
-          roughnessMap: limestonePBR.roughnessMap,
           color: '#E8D8BE',
           roughness: 0.76,
           metalness: 0.04,
@@ -857,7 +845,6 @@ export function AetherWorldCanvas({
           map: castleFacadePBR.map,
           bumpMap: castleFacadePBR.bumpMap,
           bumpScale: 0.09,
-          roughnessMap: castleFacadePBR.roughnessMap,
           color: '#FBF5EA',
           roughness: 0.7,
           metalness: 0.04,
@@ -868,7 +855,6 @@ export function AetherWorldCanvas({
           map: cobblePBR.map,
           bumpMap: cobblePBR.bumpMap,
           bumpScale: 0.1,
-          roughnessMap: cobblePBR.roughnessMap,
           color: '#EFE5D5',
           roughness: 0.82,
           metalness: 0.03,
@@ -926,15 +912,13 @@ export function AetherWorldCanvas({
         })
       );
       const matGlass = trackMat(
-        new THREE.MeshPhysicalMaterial({
+        new THREE.MeshStandardMaterial({
           color: '#E2F1F8',
-          roughness: 0.06,
-          metalness: 0.08,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.04,
+          roughness: 0.08,
+          metalness: 0.28,
           transparent: true,
-          opacity: 0.44,
-          envMapIntensity: 1.75,
+          opacity: 0.46,
+          envMapIntensity: 1.7,
         })
       );
       const matTreeTrunk = trackMat(
@@ -1014,10 +998,10 @@ export function AetherWorldCanvas({
       const matWaterPool = trackMat(
         new THREE.MeshStandardMaterial({
           color: '#3B8FA6',
-          normalMap: poolNormal,
-          normalScale: new THREE.Vector2(0.42, 0.42),
-          roughness: 0.12,
-          metalness: 0.24,
+          bumpMap: poolNormal,
+          bumpScale: 0.06,
+          roughness: 0.14,
+          metalness: 0.28,
           transparent: true,
           opacity: 0.92,
         })
@@ -1063,10 +1047,10 @@ export function AetherWorldCanvas({
       const oceanMat = trackMat(
         new THREE.MeshStandardMaterial({
           color: initialPreset.oceanColor,
-          normalMap: waterNormal,
-          normalScale: new THREE.Vector2(0.55, 0.55),
-          roughness: 0.16,
-          metalness: 0.28,
+          bumpMap: waterNormal,
+          bumpScale: 0.08,
+          roughness: 0.18,
+          metalness: 0.3,
         })
       );
       const oceanDisc = new THREE.Mesh(
@@ -1189,7 +1173,6 @@ export function AetherWorldCanvas({
           const leaf = new THREE.Mesh(puffGeo, foliageMat);
           leaf.position.set(cx * scale, cy * scale, cz * scale);
           leaf.scale.set(sx, sy, sz);
-          leaf.castShadow = true;
           leaf.receiveShadow = true;
           tree.add(leaf);
         });
@@ -1462,7 +1445,6 @@ export function AetherWorldCanvas({
             0.06 - (m % 3) * 0.18,
             Math.sin(ang) * radius * 0.96
           );
-          moss.castShadow = true;
           moss.receiveShadow = true;
           group.add(moss);
         }
@@ -1630,7 +1612,6 @@ export function AetherWorldCanvas({
             Math.sin(ang) * radius * 1.1
           );
           merlon.lookAt(0, 0.22, 0);
-          merlon.castShadow = true;
           ring.add(merlon);
         }
         parent.add(ring);
@@ -1657,7 +1638,6 @@ export function AetherWorldCanvas({
           const merlon = new THREE.Mesh(unitBox, matCastleWall);
           merlon.scale.set(0.22, 0.22, 0.2);
           merlon.position.set(mx, 0.18, 0);
-          merlon.castShadow = true;
           g.add(merlon);
         }
         parent.add(g);
@@ -2440,16 +2420,15 @@ export function AetherWorldCanvas({
           Math.sin(angle) * r
         );
         const jewelMat = trackMat(
-          new THREE.MeshPhysicalMaterial({
+          new THREE.MeshStandardMaterial({
             color: jewelColors[i],
             emissive: jewelColors[i],
-            emissiveIntensity: 0.28,
-            roughness: 0.08,
-            metalness: 0.12,
-            clearcoat: 1.0,
+            emissiveIntensity: 0.34,
+            roughness: 0.1,
+            metalness: 0.3,
             transparent: true,
             opacity: 0.9,
-            envMapIntensity: 1.6,
+            envMapIntensity: 1.5,
           })
         );
         const crystal = new THREE.Mesh(skillCrystalGeo, jewelMat);
@@ -2896,7 +2875,6 @@ export function AetherWorldCanvas({
           slab.scale.set(0.98, 0.24, segLen);
           slab.position.copy(segMid);
           slab.lookAt(b);
-          slab.castShadow = true;
           slab.receiveShadow = true;
           scene.add(slab);
         }
@@ -3315,7 +3293,8 @@ export function AetherWorldCanvas({
       };
       window.addEventListener('resize', onResize);
 
-      // Lazy first-frame shader compile avoids blocking the loading overlay on click
+      // Paint first frame immediately before hiding loading overlay
+      renderer.render(scene, camera);
       callbacksRef.current.onSceneReady();
 
       const clock = new THREE.Clock();

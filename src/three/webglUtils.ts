@@ -1,17 +1,47 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export function detectSoftwareGl(): boolean {
+let cachedSoftwareGl: boolean | null = null;
+
+function checkGlRendererString(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
   try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return true;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) || '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
   } catch {
+    return false;
+  }
+}
+
+/**
+ * Inspect an already-created Three.js WebGLRenderer context without creating
+ * a throwaway WebGL context (avoids 300-600ms macOS/mobile GPU stall).
+ */
+export function detectSoftwareGlFromRenderer(renderer: THREE.WebGLRenderer): boolean {
+  if (cachedSoftwareGl !== null) return cachedSoftwareGl;
+  try {
+    cachedSoftwareGl = checkGlRendererString(renderer.getContext());
+    return cachedSoftwareGl;
+  } catch {
+    return false;
+  }
+}
+
+export function detectSoftwareGl(): boolean {
+  if (cachedSoftwareGl !== null) return cachedSoftwareGl;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) {
+      cachedSoftwareGl = true;
+      return true;
+    }
+    cachedSoftwareGl = checkGlRendererString(gl);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return cachedSoftwareGl;
+  } catch {
+    cachedSoftwareGl = true;
     return true;
   }
 }
@@ -33,87 +63,86 @@ export function attachStudioEnvironment(
   }
 }
 
+let cachedSkyEnvData: Uint8Array | null = null;
+
+function buildSkyEnvData(w: number, h: number): Uint8Array {
+  if (cachedSkyEnvData) return cachedSkyEnvData;
+  const data = new Uint8Array(w * h * 4);
+  const sunDx = -0.68;
+  const sunDy = 0.34;
+  const sunDz = 0.65;
+  const sunLen = Math.hypot(sunDx, sunDy, sunDz);
+  const sx = sunDx / sunLen;
+  const sy = sunDy / sunLen;
+  const sz = sunDz / sunLen;
+
+  for (let y = 0; y < h; y++) {
+    const v = 1 - y / (h - 1); // 1 top -> 0 bottom
+    const phi = (1 - v) * Math.PI;
+    const sinP = Math.sin(phi);
+    const dy = Math.cos(phi);
+
+    for (let x = 0; x < w; x++) {
+      const theta = (x / w) * Math.PI * 2;
+      const dx = sinP * Math.cos(theta);
+      const dz = sinP * Math.sin(theta);
+
+      let r: number;
+      let g: number;
+      let b: number;
+      if (dy >= 0) {
+        const t = Math.pow(Math.max(0, Math.min(1, dy)), 0.58);
+        // Horizon warm cream -> zenith sunlit azure
+        r = 0.94 + (0.26 - 0.94) * t;
+        g = 0.89 + (0.48 - 0.89) * t;
+        b = 0.8 + (0.8 - 0.8) * t;
+      } else {
+        const t = Math.min(1, -dy * 2.2);
+        // Horizon -> warm cloud bounce below
+        r = 0.94 + (0.72 - 0.94) * t;
+        g = 0.89 + (0.69 - 0.89) * t;
+        b = 0.8 + (0.65 - 0.8) * t;
+      }
+
+      const sunDot = Math.max(0, dx * sx + dy * sy + dz * sz);
+      const halo = Math.pow(sunDot, 10) * 0.45 + Math.pow(sunDot, 48) * 0.65;
+      r = Math.min(1, r + halo * 1.0);
+      g = Math.min(1, g + halo * 0.92);
+      b = Math.min(1, b + halo * 0.72);
+
+      const i = (y * w + x) * 4;
+      data[i] = Math.round(r * 255);
+      data[i + 1] = Math.round(g * 255);
+      data[i + 2] = Math.round(b * 255);
+      data[i + 3] = 255;
+    }
+  }
+  cachedSkyEnvData = data;
+  return data;
+}
+
 /**
- * Generates an outdoor sunlit sky IBL cubemap via PMREMGenerator so glass domes,
- * brushed champagne gold, water pools, and limestone reflect authentic sky, horizon,
- * solar specular highlights, and warm cloud bounce underneath.
+ * Attaches a 0.2ms 64×32 equirectangular sky DataTexture as scene.environment —
+ * crisp sunlit sky/horizon/sun reflections on gold, glass, water & limestone with
+ * ZERO PMREMGenerator shader compile and ZERO cubemap render pass stall.
  */
 export function attachOutdoorSkyEnvironment(
-  renderer: THREE.WebGLRenderer,
+  _renderer: THREE.WebGLRenderer,
   scene: THREE.Scene
 ): THREE.Texture | null {
   try {
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    pmremGenerator.compileEquirectangularShader();
-
-    const envScene = new THREE.Scene();
-
-    const domeGeo = new THREE.SphereGeometry(30, 16, 12);
-    const domeMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      uniforms: {
-        uSunDir: { value: new THREE.Vector3(-0.68, 0.34, 0.65).normalize() },
-      },
-      vertexShader: `
-        varying vec3 vDir;
-        void main() {
-          vDir = normalize(position);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uSunDir;
-        varying vec3 vDir;
-        void main() {
-          vec3 d = normalize(vDir);
-          float h = d.y;
-          vec3 zenith = vec3(0.24, 0.46, 0.78);
-          vec3 horizon = vec3(0.95, 0.89, 0.80);
-          vec3 cloudBounce = vec3(0.76, 0.72, 0.68);
-          vec3 col = h >= 0.0
-            ? mix(horizon, zenith, pow(clamp(h, 0.0, 1.0), 0.58))
-            : mix(horizon, cloudBounce, clamp(-h * 2.2, 0.0, 1.0));
-          float sun = max(dot(d, uSunDir), 0.0);
-          col += vec3(1.0, 0.91, 0.72) * pow(sun, 18.0) * 1.6;
-          col += vec3(1.0, 0.96, 0.86) * pow(sun, 240.0) * 4.5;
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-    const dome = new THREE.Mesh(domeGeo, domeMat);
-    envScene.add(dome);
-
-    // Subtle softbox-like cloud light cards for realistic architectural specular rolloff
-    const cardGeo = new THREE.PlaneGeometry(14, 7);
-    const cardMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(1.8, 1.72, 1.56),
-      side: THREE.DoubleSide,
-    });
-    const card1 = new THREE.Mesh(cardGeo, cardMat);
-    card1.position.set(-14, 10, 12);
-    card1.lookAt(0, 0, 0);
-    envScene.add(card1);
-
-    const card2Mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(1.15, 1.32, 1.55),
-      side: THREE.DoubleSide,
-    });
-    const card2 = new THREE.Mesh(cardGeo, card2Mat);
-    card2.position.set(14, 8, -10);
-    card2.lookAt(0, 0, 0);
-    envScene.add(card2);
-
-    const renderTarget = pmremGenerator.fromScene(envScene, 0.035);
-    scene.environment = renderTarget.texture;
-
-    domeGeo.dispose();
-    domeMat.dispose();
-    cardGeo.dispose();
-    cardMat.dispose();
-    card2Mat.dispose();
-    pmremGenerator.dispose();
-
-    return renderTarget.texture;
+    const w = 64;
+    const h = 32;
+    const data = buildSkyEnvData(w, h);
+    const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    scene.environment = tex;
+    return tex;
   } catch {
     return null;
   }

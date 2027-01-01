@@ -90,11 +90,11 @@ export default function App() {
     };
     if (typeof win.requestIdleCallback === 'function') {
       const idleId = win.requestIdleCallback(() => preloadWorld3D(), {
-        timeout: 1800,
+        timeout: 450,
       });
       return () => win.cancelIdleCallback?.(idleId);
     }
-    const tid = window.setTimeout(() => preloadWorld3D(), 1200);
+    const tid = window.setTimeout(() => preloadWorld3D(), 350);
     return () => window.clearTimeout(tid);
   }, []);
 
@@ -175,7 +175,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen w-full">
-        <AnimatePresence mode="wait">
+        <AnimatePresence>
           {activeView === 'world' ? (
             <motion.div
               key="view-world"
