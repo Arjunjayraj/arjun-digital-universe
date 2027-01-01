@@ -27,6 +27,7 @@ import { LiveTerminalCard } from '../components/LiveTerminalCard';
 
 interface SanctuaryHomeViewProps {
   onEnterWorld: (initialIsland?: IslandId | null, initialSky?: TimeOfDay) => void;
+  onPreloadWorld?: () => void;
   onNavigateView: (view: AppView, projectTitle?: string) => void;
   onOpenCommandPalette: () => void;
   onOpenResume: () => void;
@@ -211,6 +212,7 @@ const NAV_ITEMS = [
 
 export function SanctuaryHomeView({
   onEnterWorld,
+  onPreloadWorld,
   onNavigateView,
   onOpenCommandPalette,
   onOpenResume,
@@ -398,6 +400,8 @@ export function SanctuaryHomeView({
 
             <button
               type="button"
+              onMouseEnter={onPreloadWorld}
+              onPointerDown={onPreloadWorld}
               onClick={() => onEnterWorld(null, heroSky)}
               className="hidden sm:inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-bold uppercase tracking-wider hover:bg-on-primary-container transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
             >
@@ -645,6 +649,8 @@ export function SanctuaryHomeView({
             <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
               <button
                 type="button"
+                onMouseEnter={onPreloadWorld}
+                onPointerDown={onPreloadWorld}
                 onClick={() => onEnterWorld(null, heroSky)}
                 className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-primary text-on-primary font-label text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-on-primary-container hover:-translate-y-0.5 transition-all shadow-md whitespace-nowrap shrink-0 cursor-pointer"
               >
@@ -854,6 +860,8 @@ export function SanctuaryHomeView({
                 <div className="flex flex-wrap items-center gap-2 pt-1.5">
                   <button
                     type="button"
+                    onMouseEnter={onPreloadWorld}
+                    onPointerDown={onPreloadWorld}
                     onClick={() => onEnterWorld(activeAtlasIsland.id)}
                     className="px-4 py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-bold hover:bg-on-primary-container transition-colors inline-flex items-center gap-1 cursor-pointer"
                   >
@@ -1662,6 +1670,8 @@ export function SanctuaryHomeView({
               <button
                 key={card.mode}
                 type="button"
+                onMouseEnter={onPreloadWorld}
+                onPointerDown={onPreloadWorld}
                 onClick={() => onEnterWorld(null, card.mode)}
                 style={{ background: card.gradient }}
                 className={`group relative overflow-hidden rounded-xl p-4 flex items-center justify-between gap-4 text-left shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer ${card.textClass}`}

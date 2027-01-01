@@ -6,8 +6,18 @@ import { aetherAudio } from './audio/aetherAudio';
 import { SanctuaryHomeView } from './views/SanctuaryHomeView';
 
 // Route-level code splitting: keeps Three.js & secondary screens out of the initial Home bundle
+const loadWorld3D = () => import('./views/World3DView');
+let worldPreloadPromise: Promise<unknown> | null = null;
+const preloadWorld3D = () => {
+  if (!worldPreloadPromise) {
+    worldPreloadPromise = loadWorld3D().catch(() => {
+      worldPreloadPromise = null;
+    });
+  }
+};
+
 const World3DView = lazy(() =>
-  import('./views/World3DView').then((m) => ({ default: m.World3DView }))
+  loadWorld3D().then((m) => ({ default: m.World3DView }))
 );
 const ProjectGalleryView = lazy(() =>
   import('./views/ProjectGalleryView').then((m) => ({ default: m.ProjectGalleryView }))
@@ -70,6 +80,22 @@ export default function App() {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       aetherAudio.dispose();
     };
+  }, []);
+
+  // Silently preload the 3D World bundle during browser idle time after Home mounts
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(() => preloadWorld3D(), {
+        timeout: 1800,
+      });
+      return () => win.cancelIdleCallback?.(idleId);
+    }
+    const tid = window.setTimeout(() => preloadWorld3D(), 1200);
+    return () => window.clearTimeout(tid);
   }, []);
 
   // Listen to browser Back / Forward hash changes
@@ -215,6 +241,7 @@ export default function App() {
             >
               <SanctuaryHomeView
                 onEnterWorld={handleEnterWorld}
+                onPreloadWorld={preloadWorld3D}
                 onNavigateView={handleNavigateView}
                 onOpenCommandPalette={() => setPaletteOpen(true)}
                 onOpenResume={() => setResumeOpen(true)}

@@ -48,7 +48,7 @@ export function attachOutdoorSkyEnvironment(
 
     const envScene = new THREE.Scene();
 
-    const domeGeo = new THREE.SphereGeometry(30, 32, 20);
+    const domeGeo = new THREE.SphereGeometry(30, 16, 12);
     const domeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       uniforms: {

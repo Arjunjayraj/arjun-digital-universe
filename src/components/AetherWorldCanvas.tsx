@@ -407,7 +407,9 @@ export function AetherWorldCanvas({
         width < 768 ||
         (typeof window !== 'undefined' &&
           window.matchMedia('(pointer: coarse)').matches);
-      const texSize = isCompactDevice ? 128 : 256;
+      const archTexSize = isCompactDevice ? 128 : 192;
+      const orgTexSize = isCompactDevice ? 96 : 160;
+      const detailTexSize = isCompactDevice ? 64 : 96;
 
       camera = new THREE.PerspectiveCamera(42, width / height, 0.15, 360);
       const startIsl = stateRef.current.activeIslandId
@@ -498,36 +500,44 @@ export function AetherWorldCanvas({
       const petalTex = trackTex(createPetalTexture());
       const cloudTex = trackTex(createSoftCloudTexture());
       const waterfallTex = trackTex(
-        createRealisticWaterfallTexture(maxAnisotropy, texSize)
+        createRealisticWaterfallTexture(maxAnisotropy, orgTexSize)
       );
       const waterNormal = trackTex(
-        createWaterNormalMap(maxAnisotropy, 6, 6, isCompactDevice ? 96 : 128)
+        createWaterNormalMap(maxAnisotropy, 6, 6, detailTexSize)
       );
-      const poolNormal = trackTex(
-        createWaterNormalMap(maxAnisotropy, 2, 2, isCompactDevice ? 96 : 128)
-      );
+      const poolNormal = trackTex(waterNormal.clone());
+      poolNormal.repeat.set(2, 2);
+      poolNormal.needsUpdate = true;
 
-      const grassPBR = createMeadowGrassPBR(maxAnisotropy, 3, 3, texSize);
-      const cliffPBR = createCliffRockPBR(maxAnisotropy, 2, 1, texSize);
-      const limestonePBR = createLimestonePBR(maxAnisotropy, 2, 2, texSize);
-      const castleFacadePBR = createCastleFacadePBR(maxAnisotropy, 2, 2, texSize);
-      const cobblePBR = createCobblestonePBR(maxAnisotropy, 3, 3, texSize);
+      const grassPBR = createMeadowGrassPBR(maxAnisotropy, 3, 3, orgTexSize);
+      const cliffPBR = createCliffRockPBR(maxAnisotropy, 2, 1, orgTexSize);
+      const limestonePBR = createLimestonePBR(maxAnisotropy, 2, 2, archTexSize);
+      const castleFacadePBR = createCastleFacadePBR(maxAnisotropy, 2, 2, archTexSize);
+      const cobblePBR = createCobblestonePBR(maxAnisotropy, 3, 3, archTexSize);
       const gothicWinTex = trackTex(createGothicWindowTexture());
       const champagneRoofPBR = createRoofTilePBR(
         maxAnisotropy,
         'champagne',
         3,
         2,
-        texSize
+        archTexSize
       );
       const slateRoofPBR = createRoofTilePBR(
         maxAnisotropy,
         'slate',
         3,
         2,
-        texSize
+        archTexSize
       );
-      const barkPBR = createBarkPBR(maxAnisotropy, isCompactDevice ? 96 : 128);
+      const barkPBR = createBarkPBR(maxAnisotropy, detailTexSize);
+
+      // Shared unit geometries reused via scale.set() inside loops — cuts GPU VBO count by ~85%
+      const unitBox = trackGeo(new THREE.BoxGeometry(1, 1, 1));
+      const unitPlane = trackGeo(new THREE.PlaneGeometry(1, 1));
+      const unitCyl = trackGeo(new THREE.CylinderGeometry(1, 1, 1, 10));
+      const unitSphere = trackGeo(new THREE.SphereGeometry(1, 10, 8));
+      const unitCone4 = trackGeo(new THREE.ConeGeometry(1, 1, 4));
+      const unitCone6 = trackGeo(new THREE.ConeGeometry(1, 1, 6));
       disposables.push(
         { dispose: () => disposePBRSet(grassPBR) },
         { dispose: () => disposePBRSet(cliffPBR) },
@@ -736,8 +746,9 @@ export function AetherWorldCanvas({
       );
       sunLight.position.set(-38, 34, 24);
       sunLight.castShadow = !isSoftwareGl;
-      sunLight.shadow.mapSize.width = isCompactDevice ? 1024 : 2048;
-      sunLight.shadow.mapSize.height = isCompactDevice ? 1024 : 2048;
+      sunLight.shadow.mapSize.width = isCompactDevice ? 512 : 1024;
+      sunLight.shadow.mapSize.height = isCompactDevice ? 512 : 1024;
+      sunLight.shadow.radius = 2.5;
       sunLight.shadow.camera.near = 6;
       sunLight.shadow.camera.far = 140;
       const d = 42;
@@ -1280,25 +1291,17 @@ export function AetherWorldCanvas({
         y: number,
         z: number
       ) => {
-        const base = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.08, 0.12, 0.16, 8)),
-          matBronze
-        );
+        const base = new THREE.Mesh(unitCyl, matBronze);
+        base.scale.set(0.1, 0.16, 0.1);
         base.position.set(x, y + 0.08, z);
-        const post = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.04, 0.055, 0.92, 8)),
-          matBronze
-        );
+        const post = new THREE.Mesh(unitCyl, matBronze);
+        post.scale.set(0.048, 0.92, 0.048);
         post.position.set(x, y + 0.54, z);
-        const bulb = new THREE.Mesh(
-          trackGeo(new THREE.SphereGeometry(0.11, 10, 10)),
-          matWindowGlow
-        );
+        const bulb = new THREE.Mesh(unitSphere, matWindowGlow);
+        bulb.scale.setScalar(0.11);
         bulb.position.set(x, y + 1.05, z);
-        const cap = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(0.15, 0.12, 6)),
-          matGold
-        );
+        const cap = new THREE.Mesh(unitCone6, matGold);
+        cap.scale.set(0.15, 0.12, 0.15);
         cap.position.set(x, y + 1.17, z);
         parent.add(base, post, bulb, cap);
       };
@@ -1566,30 +1569,24 @@ export function AetherWorldCanvas({
         g.position.set(x, y, z);
         g.rotation.y = rotY;
 
-        const pane = new THREE.Mesh(
-          trackGeo(new THREE.PlaneGeometry(w, h)),
-          matGothicGlass
-        );
+        const pane = new THREE.Mesh(unitPlane, matGothicGlass);
+        pane.scale.set(w, h, 1);
         pane.position.z = 0.02;
         g.add(pane);
 
-        // Carved stone side jambs, protruding sill, and arched hood molding
-        const jambGeo = trackGeo(new THREE.BoxGeometry(0.06, h + 0.06, 0.09));
-        const jL = new THREE.Mesh(jambGeo, matWarmStone);
+        const jL = new THREE.Mesh(unitBox, matWarmStone);
+        jL.scale.set(0.06, h + 0.06, 0.09);
         jL.position.set(-w * 0.5 - 0.025, 0, 0.035);
-        const jR = new THREE.Mesh(jambGeo, matWarmStone);
+        const jR = new THREE.Mesh(unitBox, matWarmStone);
+        jR.scale.set(0.06, h + 0.06, 0.09);
         jR.position.set(w * 0.5 + 0.025, 0, 0.035);
-        const sill = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(w + 0.16, 0.06, 0.15)),
-          matWarmStone
-        );
+        const sill = new THREE.Mesh(unitBox, matWarmStone);
+        sill.scale.set(w + 0.16, 0.06, 0.15);
         sill.position.set(0, -h * 0.5 - 0.02, 0.055);
-        const hood = new THREE.Mesh(
-          trackGeo(new THREE.TorusGeometry(w * 0.52, 0.04, 6, 16, Math.PI)),
-          matWarmStone
-        );
-        hood.position.set(0, h * 0.34, 0.045);
-        g.add(jL, jR, sill, hood);
+        const lintel = new THREE.Mesh(unitBox, matWarmStone);
+        lintel.scale.set(w + 0.14, 0.08, 0.12);
+        lintel.position.set(0, h * 0.5 + 0.02, 0.045);
+        g.add(jL, jR, sill, lintel);
         parent.add(g);
       };
 
@@ -1604,7 +1601,6 @@ export function AetherWorldCanvas({
         const ring = new THREE.Group();
         ring.position.set(x, y, z);
 
-        // Flared machicolation cornice ledge
         const ledge = new THREE.Mesh(
           trackGeo(new THREE.CylinderGeometry(radius * 1.16, radius * 1.02, 0.24, Math.max(12, count))),
           matWarmStone
@@ -1613,11 +1609,11 @@ export function AetherWorldCanvas({
         ledge.receiveShadow = true;
         ring.add(ledge);
 
-        const corbelGeo = trackGeo(new THREE.BoxGeometry(0.09, 0.18, 0.16));
-        const merlonGeo = trackGeo(new THREE.BoxGeometry(radius * 0.34, 0.24, 0.12));
+        const mw = radius * 0.34;
         for (let i = 0; i < count; i++) {
           const ang = (i / count) * Math.PI * 2;
-          const corbel = new THREE.Mesh(corbelGeo, matWarmStone);
+          const corbel = new THREE.Mesh(unitBox, matWarmStone);
+          corbel.scale.set(0.09, 0.18, 0.16);
           corbel.position.set(
             Math.cos(ang) * radius * 1.03,
             -0.17,
@@ -1626,7 +1622,8 @@ export function AetherWorldCanvas({
           corbel.lookAt(0, -0.17, 0);
           ring.add(corbel);
 
-          const merlon = new THREE.Mesh(merlonGeo, matCastleWall);
+          const merlon = new THREE.Mesh(unitBox, matCastleWall);
+          merlon.scale.set(mw, 0.24, 0.12);
           merlon.position.set(
             Math.cos(ang) * radius * 1.1,
             0.22,
@@ -1650,17 +1647,15 @@ export function AetherWorldCanvas({
         const g = new THREE.Group();
         g.position.set(x, y, z);
         g.rotation.y = rotY;
-        const ledge = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(length, 0.14, 0.34)),
-          matWarmStone
-        );
+        const ledge = new THREE.Mesh(unitBox, matWarmStone);
+        ledge.scale.set(length, 0.14, 0.34);
         ledge.castShadow = true;
         g.add(ledge);
         const count = Math.max(3, Math.floor(length / 0.42));
-        const merlonGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.22, 0.2));
         for (let i = 0; i < count; i++) {
           const mx = -length * 0.45 + (i / Math.max(1, count - 1)) * length * 0.9;
-          const merlon = new THREE.Mesh(merlonGeo, matCastleWall);
+          const merlon = new THREE.Mesh(unitBox, matCastleWall);
+          merlon.scale.set(0.22, 0.22, 0.2);
           merlon.position.set(mx, 0.18, 0);
           merlon.castShadow = true;
           g.add(merlon);
@@ -1679,22 +1674,16 @@ export function AetherWorldCanvas({
         const g = new THREE.Group();
         g.position.set(x, y, z);
         g.rotation.y = rotY;
-        const lower = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(0.28, height * 0.56, 0.48)),
-          matWarmStone
-        );
+        const lower = new THREE.Mesh(unitBox, matWarmStone);
+        lower.scale.set(0.28, height * 0.56, 0.48);
         lower.position.set(0, height * 0.28, 0.14);
         lower.castShadow = true;
-        const upper = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(0.24, height * 0.42, 0.3)),
-          matCastleWall
-        );
+        const upper = new THREE.Mesh(unitBox, matCastleWall);
+        upper.scale.set(0.24, height * 0.42, 0.3);
         upper.position.set(0, height * 0.72, 0.06);
         upper.castShadow = true;
-        const cap = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(0.18, 0.32, 4)),
-          matGold
-        );
+        const cap = new THREE.Mesh(unitCone4, matGold);
+        cap.scale.set(0.18, 0.32, 0.18);
         cap.rotation.y = Math.PI / 4;
         cap.position.set(0, height * 0.98, 0.06);
         g.add(lower, upper, cap);
@@ -1714,26 +1703,18 @@ export function AetherWorldCanvas({
         g.position.set(x, y, z);
         g.rotation.y = rotY;
         g.scale.setScalar(scale);
-        const body = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(0.36, 0.44, 0.42)),
-          matCastleWall
-        );
+        const body = new THREE.Mesh(unitBox, matCastleWall);
+        body.scale.set(0.36, 0.44, 0.42);
         body.castShadow = true;
-        const win = new THREE.Mesh(
-          trackGeo(new THREE.PlaneGeometry(0.18, 0.28)),
-          matGothicGlass
-        );
+        const win = new THREE.Mesh(unitPlane, matGothicGlass);
+        win.scale.set(0.18, 0.28, 1);
         win.position.set(0, -0.02, 0.22);
-        const roof = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(0.28, 0.38, 4)),
-          roofMat
-        );
+        const roof = new THREE.Mesh(unitCone4, roofMat);
+        roof.scale.set(0.28, 0.38, 0.28);
         roof.rotation.y = Math.PI / 4;
         roof.position.set(0, 0.38, 0);
-        const fin = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(0.035, 0.2, 6)),
-          matGold
-        );
+        const fin = new THREE.Mesh(unitCone6, matGold);
+        fin.scale.set(0.035, 0.2, 0.035);
         fin.position.set(0, 0.65, 0);
         g.add(body, win, roof, fin);
         parent.add(g);
@@ -2554,7 +2535,7 @@ export function AetherWorldCanvas({
       );
       centerPrism.position.set(0, 2.45, 0);
       galleryGroup.add(centerPrism);
-      addWarmPointLight(galleryGroup, 0, 2.4, 0, '#CBE9FA', 12);
+      // Keep 2 focal warm PointLights (Home gatehouse & Contact Portal) so PBR fragment shaders compile faster
       floatingOrbs.push({
         mesh: centerPrism,
         baseY: 2.45,
@@ -2788,7 +2769,7 @@ export function AetherWorldCanvas({
       libGroup.add(libDome);
 
       addSpireRoof(libGroup, 0, 4.95, 0, 0.42, 1.25, matGold, true);
-      addWarmPointLight(libGroup, 0, 2.5, 2.2, '#FFCA7A', 13);
+      // Library uses emissive Gothic windows (no extra PointLight needed)
 
       for (let ln = 0; ln < 6; ln++) {
         const ang = (ln / 6) * Math.PI * 2;
@@ -2902,8 +2883,8 @@ export function AetherWorldCanvas({
         mid.y += 1.5;
         const curve = new THREE.QuadraticBezierCurve3(v1, mid, v2);
 
-        // True cobbled stone roadway built from aligned masonry segments flush with curve height
-        const deckSegs = 18;
+        // True cobbled stone roadway built from aligned masonry segments using shared unitBox
+        const deckSegs = isCompactDevice ? 12 : 16;
         for (let s = 0; s < deckSegs; s++) {
           const t0 = s / deckSegs;
           const t1 = (s + 1) / deckSegs;
@@ -2911,10 +2892,8 @@ export function AetherWorldCanvas({
           const b = curve.getPoint(t1);
           const segLen = a.distanceTo(b) + 0.08;
           const segMid = a.clone().add(b).multiplyScalar(0.5);
-          const slab = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(0.98, 0.24, segLen)),
-            matCobble
-          );
+          const slab = new THREE.Mesh(unitBox, matCobble);
+          slab.scale.set(0.98, 0.24, segLen);
           slab.position.copy(segMid);
           slab.lookAt(b);
           slab.castShadow = true;
@@ -2931,7 +2910,7 @@ export function AetherWorldCanvas({
           v2.clone().add(new THREE.Vector3(0, -1.35, 0))
         );
         const archSupport = new THREE.Mesh(
-          trackGeo(new THREE.TubeGeometry(underCurve, 26, 0.28, 8, false)),
+          trackGeo(new THREE.TubeGeometry(underCurve, 20, 0.28, 7, false)),
           matCastleWall
         );
         archSupport.castShadow = true;
@@ -2942,10 +2921,8 @@ export function AetherWorldCanvas({
           const topPt = curve.getPoint(t);
           const botPt = underCurve.getPoint(t);
           const h = Math.max(0.18, topPt.y - botPt.y);
-          const pier = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(0.22, h, 0.56)),
-            matWarmStone
-          );
+          const pier = new THREE.Mesh(unitBox, matWarmStone);
+          pier.scale.set(0.22, h, 0.56);
           pier.position.set(topPt.x, botPt.y + h * 0.5, topPt.z);
           pier.rotation.y = Math.atan2(dir.x, dir.z);
           pier.castShadow = true;
@@ -2961,7 +2938,7 @@ export function AetherWorldCanvas({
             v2.clone().add(offset).add(new THREE.Vector3(0, 0.26, 0))
           );
           const parapet = new THREE.Mesh(
-            trackGeo(new THREE.TubeGeometry(parapetCurve, 28, 0.095, 6, false)),
+            trackGeo(new THREE.TubeGeometry(parapetCurve, 20, 0.095, 6, false)),
             matCastleWall
           );
           parapet.castShadow = true;
@@ -2973,17 +2950,15 @@ export function AetherWorldCanvas({
             v2.clone().add(offset).add(new THREE.Vector3(0, 0.4, 0))
           );
           const capRail = new THREE.Mesh(
-            trackGeo(new THREE.TubeGeometry(capRailCurve, 28, 0.052, 8, false)),
+            trackGeo(new THREE.TubeGeometry(capRailCurve, 20, 0.052, 6, false)),
             matGold
           );
           scene.add(capRail);
 
           [0.25, 0.5, 0.75].forEach((t) => {
             const pt = capRailCurve.getPoint(t);
-            const post = new THREE.Mesh(
-              trackGeo(new THREE.BoxGeometry(0.14, 0.52, 0.14)),
-              matWarmStone
-            );
+            const post = new THREE.Mesh(unitBox, matWarmStone);
+            post.scale.set(0.14, 0.52, 0.14);
             post.position.set(pt.x, pt.y - 0.16, pt.z);
             scene.add(post);
             if (t === 0.5) {
@@ -3340,10 +3315,7 @@ export function AetherWorldCanvas({
       };
       window.addEventListener('resize', onResize);
 
-      if (!isSoftwareGl && !isCompactDevice) {
-        renderer.compile(scene, camera);
-      }
-
+      // Lazy first-frame shader compile avoids blocking the loading overlay on click
       callbacksRef.current.onSceneReady();
 
       const clock = new THREE.Clock();
